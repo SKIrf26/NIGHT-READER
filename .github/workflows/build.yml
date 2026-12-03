@@ -104,3 +104,11 @@ jobs:
         with:
           name: smoke-test-screens
           path: shots/
+      - name: Publish screenshots to smoke-results branch
+        if: always()
+        run: |
+          cd shots
+          git init -q -b smoke-results
+          git -c user.name=ci -c user.email=ci@example.com add -A
+          git -c user.name=ci -c user.email=ci@example.com commit -q -m "Smoke test ${{ github.run_number }}"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" smoke-results

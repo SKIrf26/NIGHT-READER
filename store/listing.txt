@@ -1,0 +1,21 @@
+App name: Night Reader
+
+Short description (80 chars max):
+Audiobooks & ebooks read aloud with natural voices. Sleep timer. Wear OS.
+
+Full description:
+Night Reader plays audiobooks and reads ebooks aloud, made for listening in bed.
+
+• Opens EPUB, PDF, MOBI, AZW3, FB2, DOCX, ODT, RTF, HTML, Markdown and TXT, plus CBZ/CBR comics
+• Audiobooks in MP3, M4B, M4A, OGG, FLAC and more. Books split across many MP3 files play in order as one book
+• Natural, human-sounding voices from any text-to-speech engine, with preview, favorites and a per-book voice
+• Sleep timer with gentle fade-out, end-of-chapter mode, shake to extend, and auto-rewind so you never lose your place
+• Highlights the sentence being read, follows along as it speaks
+• Themes (light, sepia, dark, black), fonts, bookmarks, highlights, search, table of contents
+• Speed control, skip silence, volume boost, smart rewind
+• Wear OS: control playback from your watch, or send books to the watch and listen with Bluetooth headphones
+
+No ads. No accounts. No data collected.
+
+Category: Books & Reference
+Data safety: No data collected, no data shared.

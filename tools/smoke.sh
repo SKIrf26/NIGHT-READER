@@ -67,4 +67,8 @@ adb shell dumpsys media_session > $O/media_session.txt 2>&1 || true
 adb logcat -d > $O/logcat.txt
 grep -E "FATAL EXCEPTION|AndroidRuntime" -A 25 $O/logcat.txt > $O/crashes.txt || true
 echo "crash lines: $(wc -l < $O/crashes.txt)"
+echo "===== CRASHES ====="
+grep -B2 -A30 "Process: com.skirf26" $O/crashes.txt | head -200
+echo "===== APP LOG ====="
+grep -iE "nightreader|nightowl|TextToSpeech|TtsPlayer|MediaSession" $O/logcat.txt | grep -iE " E |W/|E/| W " | head -80
 exit 0
