@@ -226,7 +226,7 @@ object Importer {
             context.contentResolver.openInputStream(folderCover)?.use { it.readBytes() }
         }.getOrNull()
         val cover = TextUtil.saveCover(art, dir)
-        val title = folderTitle ?: album?.takeIf { it.isNotBlank() } ?: files.first().second.substringBeforeLast('.')
+        val title = album?.takeIf { it.isNotBlank() } ?: folderTitle ?: files.first().second.substringBeforeLast('.')
         val book = Book(
             id = id, title = title, author = artist ?: "", format = files.first().second.substringAfterLast('.').uppercase(),
             kind = BookKind.AUDIO, source = files.first().first.toString(), coverPath = cover,

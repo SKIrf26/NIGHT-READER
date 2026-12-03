@@ -69,7 +69,6 @@
             android:foregroundServiceType="mediaPlayback">
             <intent-filter>
                 <action android:name="androidx.media3.session.MediaSessionService" />
-                <action android:name="android.media.browse.MediaBrowserService" />
             </intent-filter>
         </service>
 
@@ -81,5 +80,10 @@
                 <data android:scheme="wear" android:host="*" android:pathPrefix="/cmd" />
             </intent-filter>
         </service>
+
+        <provider
+            android:name="app.nightowl.core.playback.CoverProvider"
+            android:authorities="${applicationId}.covers"
+            android:exported="true" />
     </application>
 </manifest>

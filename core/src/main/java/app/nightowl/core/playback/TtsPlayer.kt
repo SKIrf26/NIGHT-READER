@@ -182,7 +182,7 @@ class TtsPlayer(private val context: Context, looper: Looper) : SimpleBasePlayer
     private fun buildItems() {
         val b = book ?: return
         val c = content ?: return
-        val art = b.coverPath?.let { Uri.fromFile(File(it)) }
+        val art = CoverProvider.uriFor(context, b)
         items = c.chapters.mapIndexed { i, ch ->
             val md = MediaMetadata.Builder()
                 .setTitle(ch.title.ifBlank { "Chapter ${i + 1}" })

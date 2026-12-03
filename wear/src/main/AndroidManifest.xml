@@ -58,5 +58,10 @@
                 <data android:scheme="wear" android:host="*" android:pathPrefix="/done/" />
             </intent-filter>
         </service>
+
+        <provider
+            android:name="app.nightowl.core.playback.CoverProvider"
+            android:authorities="${applicationId}.covers"
+            android:exported="true" />
     </application>
 </manifest>

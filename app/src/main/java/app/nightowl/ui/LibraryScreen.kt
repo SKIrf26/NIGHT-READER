@@ -148,7 +148,7 @@ fun LibraryScreen(nav: NavController) {
                 }, actions = { IconButton(onClick = { searching = false; query = "" }) { Icon(Icons.Default.Close, "Close search") } })
             } else {
                 TopAppBar(
-                    title = { Text("Night Reader", fontWeight = FontWeight.SemiBold) },
+                    title = { Text("Night Reader", fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     actions = {
                         IconButton(onClick = { searching = true }) { Icon(Icons.Default.Search, "Search") }
                         Box {

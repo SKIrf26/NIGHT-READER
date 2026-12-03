@@ -182,6 +182,7 @@ object PlaybackHub {
         val b = Library.get(bookId) ?: return
         if (book?.id == bookId && at == null) { if (autoplay) play(); return }
         saveProgress()
+        _player.value?.pause()
         ensureService()
         book = b
         Library.update(b.id) { it.copy(lastOpenedAt = System.currentTimeMillis()) }
@@ -190,7 +191,7 @@ object PlaybackHub {
             BookKind.AUDIO -> {
                 content = null
                 val p = exoPlayer()
-                val art = b.coverPath?.let { Uri.fromFile(File(it)) }
+                val art = CoverProvider.uriFor(app, b)
                 val items = b.tracks.mapIndexed { i, t ->
                     MediaItem.Builder()
                         .setUri(t.uri)

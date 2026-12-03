@@ -196,11 +196,13 @@ object PdfParser {
                 val line = raw.trim()
                 if (line.isEmpty()) { if (sb.isNotEmpty()) { out.add(TextUtil.clean(sb.toString())); sb.setLength(0) }; continue }
                 if (line.matches(Regex("^\\d{1,4}$"))) continue // page numbers
+                val shortLine = line.length < maxLen * 0.5 && line.last() !in ",;-"
+                if (shortLine && sb.isNotEmpty() && line.first().isUpperCase()) { out.add(TextUtil.clean(sb.toString())); sb.setLength(0) }
                 if (sb.endsWith("-") && line.firstOrNull()?.isLowerCase() == true) sb.setLength(sb.length - 1)
                 else if (sb.isNotEmpty()) sb.append(' ')
                 sb.append(line)
                 val endsSentence = line.last() in ".!?\"”’:"
-                if (endsSentence && line.length < maxLen * 0.75) { out.add(TextUtil.clean(sb.toString())); sb.setLength(0) }
+                if ((endsSentence && line.length < maxLen * 0.75) || shortLine) { out.add(TextUtil.clean(sb.toString())); sb.setLength(0) }
             }
         }
         if (sb.isNotEmpty()) out.add(TextUtil.clean(sb.toString()))
