@@ -4,6 +4,8 @@ set -x
 PKG=com.skirf26.nightreader
 O=shots-wear
 mkdir -p $O
+for i in $(seq 1 60); do adb shell dumpsys activity activities 2>/dev/null | grep -q "mResumedActivity\|topResumedActivity" && break; sleep 3; done
+sleep 45
 adb install -r -g wear/build/outputs/apk/debug/wear-debug.apk
 adb shell am start -W -n $PKG/app.nightowl.wear.WearActivity
 sleep 8
