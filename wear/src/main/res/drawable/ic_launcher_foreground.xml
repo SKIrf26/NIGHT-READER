@@ -1,0 +1,15 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- crescent moon -->
+    <path android:fillColor="#FFF5D98B"
+        android:pathData="M60,26 A20,20 0 1,0 78,50 A15,15 0 1,1 60,26 Z" />
+    <!-- star -->
+    <path android:fillColor="#FFF5D98B"
+        android:pathData="M38,32 l1.6,3.6 3.6,1.6 -3.6,1.6 -1.6,3.6 -1.6,-3.6 -3.6,-1.6 3.6,-1.6z" />
+    <!-- open book -->
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M30,62 C38,58 46,58 53,62 L53,82 C46,78 38,78 30,82 Z" />
+    <path android:fillColor="#FFDDE3FF"
+        android:pathData="M55,62 C62,58 70,58 78,62 L78,82 C70,78 62,78 55,82 Z" />
+</vector>

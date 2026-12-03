@@ -1,0 +1,560 @@
+package app.nightowl.core.playback
+
+import android.content.ComponentName
+import android.content.Context
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
+import android.media.audiofx.LoudnessEnhancer
+import android.net.Uri
+import android.os.Build
+import android.os.Looper
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
+import androidx.media3.common.Player
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.session.MediaController
+import androidx.media3.session.SessionToken
+import app.nightowl.core.data.Library
+import app.nightowl.core.data.Prefs
+import app.nightowl.core.model.Book
+import app.nightowl.core.model.BookContent
+import app.nightowl.core.model.BookKind
+import app.nightowl.core.model.Bookmark
+import app.nightowl.core.model.Position
+import com.google.common.util.concurrent.ListenableFuture
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import java.io.File
+import java.util.Calendar
+import kotlin.math.sqrt
+
+data class SleepState(
+    val active: Boolean = false,
+    val endOfChapter: Boolean = false,
+    val remainingMs: Long = 0L,
+    val totalMs: Long = 0L,
+)
+
+data class NowPlaying(
+    val bookId: String? = null,
+    val title: String = "",
+    val author: String = "",
+    val chapterTitle: String = "",
+    val chapterIndex: Int = 0,
+    val chapterCount: Int = 0,
+    val isPlaying: Boolean = false,
+    val positionMs: Long = 0L,
+    val durationMs: Long = 0L,
+    val progress: Float = 0f,
+    val speed: Float = 1f,
+    val kind: BookKind = BookKind.EBOOK,
+)
+
+/**
+ * Process-wide playback controller shared by the UI, the media service, the
+ * sleep timer and the Wear OS bridge. Lives on the main thread.
+ */
+object PlaybackHub {
+    private lateinit var app: Context
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    private var exo: ExoPlayer? = null
+    private var tts: TtsPlayer? = null
+    private var loudness: LoudnessEnhancer? = null
+    private var controllerFuture: ListenableFuture<MediaController>? = null
+
+    private val _player = MutableStateFlow<Player?>(null)
+    val player: StateFlow<Player?> = _player
+    private val _now = MutableStateFlow(NowPlaying())
+    val now: StateFlow<NowPlaying> = _now
+    private val _cursor = MutableStateFlow<TtsCursor?>(null)
+    val cursor: StateFlow<TtsCursor?> = _cursor
+    private val _sleep = MutableStateFlow(SleepState())
+    val sleep: StateFlow<SleepState> = _sleep
+    private val _message = MutableStateFlow<String?>(null)
+    val message: StateFlow<String?> = _message
+
+    /** Set by the media service so it can swap the session's player. */
+    var onPlayerSwitched: ((Player) -> Unit)? = null
+
+    private var book: Book? = null
+    private var content: BookContent? = null
+    private var chapterChars: LongArray = LongArray(0)
+    private var pausedAt = 0L
+    private var stoppedBySleepAt = 0L
+    private var listenedPending = 0L
+    private var tickJob: Job? = null
+
+    fun init(context: Context) {
+        if (::app.isInitialized) return
+        app = context.applicationContext
+        Library.init(app)
+        Prefs.init(app)
+        startTicker()
+    }
+
+    val currentBookId: String? get() = book?.id
+
+    fun defaultPlayer(): Player = _player.value ?: exoPlayer()
+
+    private fun exoPlayer(): ExoPlayer {
+        exo?.let { return it }
+        val s = Prefs.current
+        val p = ExoPlayer.Builder(app)
+            .setAudioAttributes(
+                AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_SPEECH).build(),
+                true,
+            )
+            .setHandleAudioBecomingNoisy(true)
+            .setWakeMode(C.WAKE_MODE_LOCAL)
+            .setSeekBackIncrementMs(s.skipBackSec * 1000L)
+            .setSeekForwardIncrementMs(s.skipForwardSec * 1000L)
+            .setLooper(Looper.getMainLooper())
+            .build()
+        p.addListener(object : Player.Listener {
+            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) onChapterEnded()
+                saveProgress()
+                publishNow()
+            }
+            override fun onIsPlayingChanged(isPlaying: Boolean) = onPlayingChanged(isPlaying)
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                if (playbackState == Player.STATE_ENDED) markFinished()
+                publishNow()
+            }
+        })
+        exo = p
+        applyAudioEffects()
+        return p
+    }
+
+    private fun ttsPlayer(): TtsPlayer {
+        tts?.let { return it }
+        val t = TtsPlayer(app, Looper.getMainLooper())
+        t.onCursor = { _cursor.value = it }
+        t.onChapterEnded = { ch ->
+            onChapterEnded()
+            if (content != null && ch >= content!!.chapters.size - 1) markFinished()
+            saveProgress()
+        }
+        t.onEngineError = { _message.value = it }
+        t.addListener(object : Player.Listener {
+            override fun onIsPlayingChanged(isPlaying: Boolean) = onPlayingChanged(isPlaying)
+            override fun onEvents(player: Player, events: Player.Events) = publishNow()
+        })
+        tts = t
+        return t
+    }
+
+    private fun switchTo(p: Player) {
+        if (_player.value === p) return
+        _player.value?.pause()
+        _player.value = p
+        onPlayerSwitched?.invoke(p)
+    }
+
+    /** Binds to the media service so notifications / lock screen / watch controls appear. */
+    fun ensureService() {
+        if (controllerFuture != null) return
+        val token = SessionToken(app, ComponentName(app, PlaybackService::class.java))
+        controllerFuture = MediaController.Builder(app, token).buildAsync()
+    }
+
+    fun clearMessage() { _message.value = null }
+
+    // ------------------------------------------------------------------ opening
+
+    fun open(bookId: String, at: Position? = null, autoplay: Boolean = false) {
+        val b = Library.get(bookId) ?: return
+        if (book?.id == bookId && at == null) { if (autoplay) play(); return }
+        saveProgress()
+        ensureService()
+        book = b
+        Library.update(b.id) { it.copy(lastOpenedAt = System.currentTimeMillis()) }
+        val pos = at ?: b.position
+        when (b.kind) {
+            BookKind.AUDIO -> {
+                content = null
+                val p = exoPlayer()
+                val art = b.coverPath?.let { Uri.fromFile(File(it)) }
+                val items = b.tracks.mapIndexed { i, t ->
+                    MediaItem.Builder()
+                        .setUri(t.uri)
+                        .setMediaId("${b.id}#$i")
+                        .setMediaMetadata(
+                            MediaMetadata.Builder()
+                                .setTitle(t.title)
+                                .setArtist(b.author)
+                                .setAlbumTitle(b.title)
+                                .setTrackNumber(i + 1)
+                                .setTotalTrackCount(b.tracks.size)
+                                .setArtworkUri(art)
+                                .build()
+                        ).build()
+                }
+                p.setMediaItems(items, pos.chapter.coerceIn(0, (items.size - 1).coerceAtLeast(0)), pos.positionMs)
+                p.setPlaybackSpeed(if (b.speed > 0f) b.speed else Prefs.current.speed)
+                p.skipSilenceEnabled = Prefs.current.skipSilence
+                p.prepare()
+                switchTo(p)
+            }
+            BookKind.EBOOK -> {
+                val c = Library.loadContent(b.id) ?: run { _message.value = "This book's text could not be loaded"; return }
+                content = c
+                chapterChars = LongArray(c.chapters.size + 1).also { arr ->
+                    c.chapters.forEachIndexed { i, ch -> arr[i + 1] = arr[i] + ch.charCount }
+                }
+                val t = ttsPlayer()
+                val voice = b.voice
+                if (voice != null && voice.contains('|')) {
+                    val (eng, v) = voice.split('|', limit = 2)
+                    t.ensureEngine(eng, v)
+                } else t.refreshSettings()
+                t.load(b, c, pos)
+                switchTo(t)
+            }
+            BookKind.COMIC -> return
+        }
+        publishNow()
+        if (autoplay) play()
+    }
+
+    // ------------------------------------------------------------------ transport
+
+    fun play() {
+        val p = _player.value ?: run {
+            Library.books.value.filter { it.kind != BookKind.COMIC }.maxByOrNull { it.lastOpenedAt }?.let { open(it.id) }
+            _player.value
+        } ?: return
+        ensureService()
+        smartRewind()
+        maybeStartBedtimeTimer()
+        p.play()
+    }
+
+    fun pause() { _player.value?.pause() }
+
+    fun toggle() { if (_player.value?.isPlaying == true || _player.value?.playWhenReady == true) pause() else play() }
+
+    fun skipBack() {
+        val p = _player.value ?: return
+        if (p === tts) tts?.skipSentences(-2)
+        else p.seekTo((p.currentPosition - Prefs.current.skipBackSec * 1000L).coerceAtLeast(0))
+    }
+
+    fun skipForward() {
+        val p = _player.value ?: return
+        if (p === tts) tts?.skipSentences(2)
+        else p.seekTo(p.currentPosition + Prefs.current.skipForwardSec * 1000L)
+    }
+
+    fun nextChapter() { _player.value?.let { if (it.hasNextMediaItem()) it.seekToNextMediaItem() } }
+    fun previousChapter() {
+        val p = _player.value ?: return
+        if (p.currentPosition > 4000 || !p.hasPreviousMediaItem()) p.seekTo(0) else p.seekToPreviousMediaItem()
+    }
+
+    fun seekChapter(index: Int) { _player.value?.seekTo(index, 0) }
+    fun seekTo(ms: Long) { _player.value?.seekTo(ms) }
+
+    fun readFrom(chapter: Int, paragraph: Int, autoplay: Boolean = true) {
+        tts?.jumpTo(chapter, paragraph)
+        if (autoplay) play()
+    }
+
+    fun skipParagraph(delta: Int) { tts?.skipParagraphs(delta) }
+
+    fun setSpeed(speed: Float) {
+        val b = book ?: return
+        _player.value?.setPlaybackSpeed(speed)
+        Library.update(b.id) { it.copy(speed = speed) }
+        book = Library.get(b.id)
+        publishNow()
+    }
+
+    fun setVoiceForBook(key: String?) {
+        val b = book ?: return
+        Library.update(b.id) { it.copy(voice = key) }
+        book = Library.get(b.id)
+        if (key != null && key.contains('|')) {
+            val (eng, v) = key.split('|', limit = 2)
+            tts?.ensureEngine(eng, v)
+        } else tts?.refreshSettings()
+    }
+
+    /** Re-apply global voice / pitch / audio options after settings changed. */
+    fun settingsChanged() {
+        if (book?.voice == null) tts?.refreshSettings()
+        exo?.skipSilenceEnabled = Prefs.current.skipSilence
+        applyAudioEffects()
+    }
+
+    private fun applyAudioEffects() {
+        val p = exo ?: return
+        val boost = Prefs.current.volumeBoost
+        runCatching {
+            if (boost <= 0) { loudness?.enabled = false; return }
+            if (loudness == null && p.audioSessionId != C.AUDIO_SESSION_ID_UNSET) loudness = LoudnessEnhancer(p.audioSessionId)
+            loudness?.setTargetGain(boost * 500)
+            loudness?.enabled = true
+        }
+    }
+
+    private fun smartRewind() {
+        val p = _player.value ?: return
+        val now = System.currentTimeMillis()
+        val s = Prefs.current
+        var rewindSec = 0
+        if (stoppedBySleepAt > 0) {
+            rewindSec = s.rewindAfterSleepSec
+            stoppedBySleepAt = 0
+        } else if (s.smartRewind && pausedAt > 0) {
+            val gap = now - pausedAt
+            rewindSec = when {
+                gap > 60 * 60_000 -> 30
+                gap > 10 * 60_000 -> 20
+                gap > 60_000 -> 10
+                else -> 0
+            }
+        }
+        pausedAt = 0
+        if (rewindSec <= 0) return
+        if (p === tts) tts?.skipSentences(-(rewindSec / 4).coerceAtLeast(1))
+        else p.seekTo((p.currentPosition - rewindSec * 1000L).coerceAtLeast(0))
+    }
+
+    // ------------------------------------------------------------------ progress
+
+    private fun onPlayingChanged(isPlaying: Boolean) {
+        if (!isPlaying) { pausedAt = System.currentTimeMillis(); saveProgress() }
+        publishNow()
+    }
+
+    private fun currentPosition(): Position? {
+        val b = book ?: return null
+        val p = _player.value ?: return null
+        return when (b.kind) {
+            BookKind.AUDIO -> Position(chapter = p.currentMediaItemIndex, positionMs = p.currentPosition)
+            BookKind.EBOOK -> tts?.currentPosition()
+            BookKind.COMIC -> null
+        }
+    }
+
+    private fun progressOf(b: Book, pos: Position): Float = when (b.kind) {
+        BookKind.AUDIO -> {
+            val total = b.totalDurationMs
+            if (total <= 0) 0f else {
+                val before = b.tracks.take(pos.chapter).sumOf { it.durationMs }
+                ((before + pos.positionMs).toFloat() / total).coerceIn(0f, 1f)
+            }
+        }
+        BookKind.EBOOK -> {
+            val total = chapterChars.lastOrNull() ?: 0L
+            if (total <= 0) 0f else {
+                val c = content
+                var inChapter = 0L
+                if (c != null && pos.chapter in c.chapters.indices) {
+                    val ps = c.chapters[pos.chapter].paragraphs
+                    for (i in 0 until pos.paragraph.coerceAtMost(ps.size)) inChapter += ps[i].length + 1
+                    inChapter += pos.charOffset
+                }
+                ((chapterChars.getOrElse(pos.chapter) { 0L } + inChapter).toFloat() / total).coerceIn(0f, 1f)
+            }
+        }
+        BookKind.COMIC -> b.progress
+    }
+
+    fun saveProgress() {
+        val b = book ?: return
+        val pos = currentPosition() ?: return
+        val listened = listenedPending
+        listenedPending = 0
+        Library.update(b.id) { it.copy(position = pos, progress = progressOf(it, pos), listenedMs = it.listenedMs + listened) }
+    }
+
+    private fun markFinished() {
+        val b = book ?: return
+        Library.update(b.id) { it.copy(finished = true, progress = 1f) }
+    }
+
+    private fun publishNow() {
+        val b = book
+        val p = _player.value
+        if (b == null || p == null) { _now.value = NowPlaying(); return }
+        val idx = p.currentMediaItemIndex
+        val chTitle = p.currentMediaItem?.mediaMetadata?.title?.toString() ?: ""
+        val pos = currentPosition()
+        _now.value = NowPlaying(
+            bookId = b.id, title = b.title, author = b.author, chapterTitle = chTitle,
+            chapterIndex = idx, chapterCount = p.mediaItemCount,
+            isPlaying = p.isPlaying || (p === tts && tts?.isActuallyPlaying == true),
+            positionMs = p.currentPosition.coerceAtLeast(0),
+            durationMs = p.duration.let { if (it == C.TIME_UNSET) 0L else it },
+            progress = if (pos != null) progressOf(b, pos) else b.progress,
+            speed = p.playbackParameters.speed, kind = b.kind,
+        )
+    }
+
+    private fun startTicker() {
+        tickJob?.cancel()
+        tickJob = scope.launch {
+            var n = 0
+            var last = System.currentTimeMillis()
+            while (isActive) {
+                delay(500)
+                val now = System.currentTimeMillis()
+                val dt = now - last
+                last = now
+                val playing = _player.value?.let { it.isPlaying || (it === tts && tts?.isActuallyPlaying == true) } == true
+                if (playing) listenedPending += dt
+                tickSleep(dt, playing)
+                if (playing) publishNow()
+                if (++n % 10 == 0 && playing) saveProgress()
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ bookmarks
+
+    fun addBookmark(label: String? = null, note: String = "", highlight: Int = 0, at: Position? = null): Bookmark? {
+        val b = book ?: return null
+        val pos = at ?: currentPosition() ?: return null
+        val chTitle = when (b.kind) {
+            BookKind.AUDIO -> b.tracks.getOrNull(pos.chapter)?.title
+            else -> content?.chapters?.getOrNull(pos.chapter)?.title
+        } ?: "Chapter ${pos.chapter + 1}"
+        val bm = Bookmark(System.currentTimeMillis(), pos, label ?: chTitle, note, highlightColor = highlight)
+        Library.update(b.id) { it.copy(bookmarks = it.bookmarks + bm) }
+        return bm
+    }
+
+    fun jumpToBookmark(bm: Bookmark) {
+        val b = book ?: return
+        when (b.kind) {
+            BookKind.AUDIO -> _player.value?.seekTo(bm.position.chapter, bm.position.positionMs)
+            BookKind.EBOOK -> tts?.jumpTo(bm.position.chapter, bm.position.paragraph, bm.position.charOffset)
+            BookKind.COMIC -> {}
+        }
+        publishNow()
+    }
+
+    // ------------------------------------------------------------------ sleep timer
+
+    private var sensorManager: SensorManager? = null
+    private var lastShake = 0L
+    private val shakeListener = object : SensorEventListener {
+        override fun onSensorChanged(e: SensorEvent) {
+            val g = sqrt(e.values[0] * e.values[0] + e.values[1] * e.values[1] + e.values[2] * e.values[2]) / SensorManager.GRAVITY_EARTH
+            val now = System.currentTimeMillis()
+            if (g > 2.3f && now - lastShake > 1500) {
+                lastShake = now
+                scope.launch { extendSleep() }
+            }
+        }
+        override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
+    }
+
+    fun startSleepTimer(minutes: Int) {
+        val ms = minutes * 60_000L
+        _sleep.value = SleepState(active = true, remainingMs = ms, totalMs = ms)
+        restoreVolume()
+        registerShake()
+    }
+
+    fun startSleepEndOfChapter() {
+        _sleep.value = SleepState(active = true, endOfChapter = true)
+        restoreVolume()
+        registerShake()
+    }
+
+    fun extendSleep(minutes: Int? = null) {
+        val s = _sleep.value
+        if (!s.active || s.endOfChapter) return
+        val add = (minutes ?: Prefs.current.sleepDefaultMin) * 60_000L
+        val newRemaining = if (minutes == null) s.totalMs.coerceAtLeast(add) else s.remainingMs + add
+        _sleep.value = s.copy(remainingMs = newRemaining, totalMs = maxOf(s.totalMs, newRemaining))
+        restoreVolume()
+        vibrate()
+    }
+
+    fun cancelSleepTimer() {
+        _sleep.value = SleepState()
+        restoreVolume()
+        unregisterShake()
+    }
+
+    private fun tickSleep(dt: Long, playing: Boolean) {
+        val s = _sleep.value
+        if (!s.active || s.endOfChapter || !playing) return
+        val remaining = s.remainingMs - dt
+        if (remaining <= 0) {
+            sleepNow()
+            return
+        }
+        _sleep.value = s.copy(remainingMs = remaining)
+        val fadeMs = Prefs.current.sleepFadeSec * 1000L
+        if (fadeMs > 0 && remaining < fadeMs) setVolume(remaining.toFloat() / fadeMs) else restoreVolume()
+    }
+
+    private fun onChapterEnded() {
+        val s = _sleep.value
+        if (s.active && s.endOfChapter) sleepNow()
+    }
+
+    private fun sleepNow() {
+        pause()
+        stoppedBySleepAt = System.currentTimeMillis()
+        addBookmark(label = "Fell asleep here")
+        cancelSleepTimer()
+    }
+
+    private fun maybeStartBedtimeTimer() {
+        val s = Prefs.current
+        if (!s.bedtimeAuto || _sleep.value.active) return
+        val h = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+        val inWindow = if (s.bedtimeStartHour <= s.bedtimeEndHour) h in s.bedtimeStartHour until s.bedtimeEndHour
+                       else h >= s.bedtimeStartHour || h < s.bedtimeEndHour
+        if (inWindow) startSleepTimer(s.sleepDefaultMin)
+    }
+
+    private fun setVolume(v: Float) {
+        exo?.volume = v
+        tts?.ttsVolume = v
+    }
+
+    private fun restoreVolume() = setVolume(1f)
+
+    private fun registerShake() {
+        if (!Prefs.current.shakeToExtend) return
+        val sm = sensorManager ?: (app.getSystemService(Context.SENSOR_SERVICE) as SensorManager).also { sensorManager = it }
+        sm.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)?.let {
+            sm.unregisterListener(shakeListener)
+            sm.registerListener(shakeListener, it, SensorManager.SENSOR_DELAY_UI)
+        }
+    }
+
+    private fun unregisterShake() { sensorManager?.unregisterListener(shakeListener) }
+
+    private fun vibrate() {
+        runCatching {
+            val v: Vibrator = if (Build.VERSION.SDK_INT >= 31)
+                (app.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as VibratorManager).defaultVibrator
+            else @Suppress("DEPRECATION") (app.getSystemService(Context.VIBRATOR_SERVICE) as Vibrator)
+            v.vibrate(VibrationEffect.createOneShot(120, VibrationEffect.DEFAULT_AMPLITUDE))
+        }
+    }
+}

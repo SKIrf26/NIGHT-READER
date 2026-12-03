@@ -1,0 +1,68 @@
+package app.nightowl
+
+import android.Manifest
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.view.KeyEvent
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.IntentCompat
+import androidx.lifecycle.lifecycleScope
+import app.nightowl.importer.Importer
+import app.nightowl.ui.AppRoot
+import app.nightowl.ui.UiEvents
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/** Lets the reader react to the volume keys (optional page turning). */
+object KeyBus {
+    var handler: ((Int) -> Boolean)? = null
+}
+
+class MainActivity : ComponentActivity() {
+
+    private val notifPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
+        super.onCreate(savedInstanceState)
+        if (Build.VERSION.SDK_INT >= 33) notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        setContent { AppRoot() }
+        handleIntent(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleIntent(intent)
+    }
+
+    private fun handleIntent(intent: Intent?) {
+        intent ?: return
+        if (intent.getBooleanExtra("open_player", false)) { UiEvents.openNowPlaying.tryEmit(Unit); return }
+        val uris = ArrayList<Uri>()
+        when (intent.action) {
+            Intent.ACTION_VIEW -> intent.data?.let { uris.add(it) }
+            Intent.ACTION_SEND -> IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)?.let { uris.add(it) }
+            Intent.ACTION_SEND_MULTIPLE -> IntentCompat.getParcelableArrayListExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)?.let { uris.addAll(it) }
+        }
+        if (uris.isEmpty()) return
+        setIntent(Intent(this, MainActivity::class.java))
+        lifecycleScope.launch {
+            UiEvents.importing.value = true
+            val r = withContext(Dispatchers.IO) { Importer.importUris(this@MainActivity, uris) }
+            UiEvents.importing.value = false
+            UiEvents.report(r)
+            r.added.singleOrNull()?.let { UiEvents.openBook.tryEmit(it.id) }
+        }
+    }
+
+    override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
+        if ((keyCode == KeyEvent.KEYCODE_VOLUME_DOWN || keyCode == KeyEvent.KEYCODE_VOLUME_UP) && KeyBus.handler?.invoke(keyCode) == true) return true
+        return super.onKeyDown(keyCode, event)
+    }
+}

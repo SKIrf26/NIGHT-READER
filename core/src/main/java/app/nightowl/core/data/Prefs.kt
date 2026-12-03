@@ -1,0 +1,127 @@
+package app.nightowl.core.data
+
+import android.content.Context
+import android.content.SharedPreferences
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import org.json.JSONArray
+import org.json.JSONObject
+
+data class PronunciationRule(val find: String, val replace: String, val wholeWord: Boolean = true)
+
+data class Settings(
+    // Voice
+    val ttsEngine: String = "",          // package name, "" = system default
+    val ttsVoice: String = "",           // Voice.name, "" = engine default
+    val favoriteVoices: Set<String> = emptySet(), // "engine|voice"
+    val speed: Float = 1.0f,
+    val pitch: Float = 1.0f,
+    val sentencePauseMs: Int = 0,
+    val skipFootnotes: Boolean = true,
+    val skipUrls: Boolean = true,
+    val rules: List<PronunciationRule> = emptyList(),
+    // Audio
+    val skipBackSec: Int = 15,
+    val skipForwardSec: Int = 30,
+    val skipSilence: Boolean = false,
+    val volumeBoost: Int = 0,            // 0..3 (millibels * 500)
+    val smartRewind: Boolean = true,
+    // Sleep
+    val sleepDefaultMin: Int = 30,
+    val sleepFadeSec: Int = 30,
+    val shakeToExtend: Boolean = true,
+    val bedtimeAuto: Boolean = false,
+    val bedtimeStartHour: Int = 22,
+    val bedtimeEndHour: Int = 6,
+    val rewindAfterSleepSec: Int = 60,
+    // Reader
+    val theme: String = "system",        // system | light | dark | black | sepia
+    val fontSize: Int = 19,
+    val fontFamily: String = "serif",
+    val lineHeight: Float = 1.55f,
+    val margin: Int = 20,
+    val justify: Boolean = false,
+    val keepScreenOn: Boolean = true,
+    val followTts: Boolean = true,
+    val volumeKeysTurnPages: Boolean = false,
+    val librarySort: String = "recent",
+    val libraryGrid: Boolean = true,
+)
+
+object Prefs {
+    private lateinit var sp: SharedPreferences
+    private val _s = MutableStateFlow(Settings())
+    val settings: StateFlow<Settings> = _s
+    val current: Settings get() = _s.value
+
+    @Synchronized
+    fun init(context: Context) {
+        if (::sp.isInitialized) return
+        sp = context.applicationContext.getSharedPreferences("settings", Context.MODE_PRIVATE)
+        sp.getString("json", null)?.let { runCatching { _s.value = decode(JSONObject(it)) } }
+    }
+
+    fun update(change: (Settings) -> Settings) {
+        val n = change(_s.value)
+        _s.value = n
+        sp.edit().putString("json", encode(n).toString()).apply()
+    }
+
+    private fun encode(s: Settings) = JSONObject().apply {
+        put("ttsEngine", s.ttsEngine); put("ttsVoice", s.ttsVoice)
+        put("fav", JSONArray(s.favoriteVoices.toList()))
+        put("speed", s.speed.toDouble()); put("pitch", s.pitch.toDouble())
+        put("sentencePause", s.sentencePauseMs)
+        put("skipFootnotes", s.skipFootnotes); put("skipUrls", s.skipUrls)
+        put("rules", JSONArray().apply { s.rules.forEach { put(JSONObject().put("f", it.find).put("r", it.replace).put("w", it.wholeWord)) } })
+        put("skipBack", s.skipBackSec); put("skipFwd", s.skipForwardSec)
+        put("skipSilence", s.skipSilence); put("boost", s.volumeBoost); put("smartRewind", s.smartRewind)
+        put("sleepMin", s.sleepDefaultMin); put("sleepFade", s.sleepFadeSec); put("shake", s.shakeToExtend)
+        put("bedtime", s.bedtimeAuto); put("bedStart", s.bedtimeStartHour); put("bedEnd", s.bedtimeEndHour)
+        put("rewindSleep", s.rewindAfterSleepSec)
+        put("theme", s.theme); put("fontSize", s.fontSize); put("font", s.fontFamily)
+        put("lineHeight", s.lineHeight.toDouble()); put("margin", s.margin); put("justify", s.justify)
+        put("screenOn", s.keepScreenOn); put("follow", s.followTts); put("volKeys", s.volumeKeysTurnPages)
+        put("sort", s.librarySort); put("grid", s.libraryGrid)
+    }
+
+    private fun decode(o: JSONObject): Settings {
+        val d = Settings()
+        val fav = o.optJSONArray("fav") ?: JSONArray()
+        val rules = o.optJSONArray("rules") ?: JSONArray()
+        return Settings(
+            ttsEngine = o.optString("ttsEngine", d.ttsEngine),
+            ttsVoice = o.optString("ttsVoice", d.ttsVoice),
+            favoriteVoices = List(fav.length()) { fav.getString(it) }.toSet(),
+            speed = o.optDouble("speed", d.speed.toDouble()).toFloat(),
+            pitch = o.optDouble("pitch", d.pitch.toDouble()).toFloat(),
+            sentencePauseMs = o.optInt("sentencePause", d.sentencePauseMs),
+            skipFootnotes = o.optBoolean("skipFootnotes", d.skipFootnotes),
+            skipUrls = o.optBoolean("skipUrls", d.skipUrls),
+            rules = List(rules.length()) { val r = rules.getJSONObject(it); PronunciationRule(r.optString("f"), r.optString("r"), r.optBoolean("w", true)) },
+            skipBackSec = o.optInt("skipBack", d.skipBackSec),
+            skipForwardSec = o.optInt("skipFwd", d.skipForwardSec),
+            skipSilence = o.optBoolean("skipSilence", d.skipSilence),
+            volumeBoost = o.optInt("boost", d.volumeBoost),
+            smartRewind = o.optBoolean("smartRewind", d.smartRewind),
+            sleepDefaultMin = o.optInt("sleepMin", d.sleepDefaultMin),
+            sleepFadeSec = o.optInt("sleepFade", d.sleepFadeSec),
+            shakeToExtend = o.optBoolean("shake", d.shakeToExtend),
+            bedtimeAuto = o.optBoolean("bedtime", d.bedtimeAuto),
+            bedtimeStartHour = o.optInt("bedStart", d.bedtimeStartHour),
+            bedtimeEndHour = o.optInt("bedEnd", d.bedtimeEndHour),
+            rewindAfterSleepSec = o.optInt("rewindSleep", d.rewindAfterSleepSec),
+            theme = o.optString("theme", d.theme),
+            fontSize = o.optInt("fontSize", d.fontSize),
+            fontFamily = o.optString("font", d.fontFamily),
+            lineHeight = o.optDouble("lineHeight", d.lineHeight.toDouble()).toFloat(),
+            margin = o.optInt("margin", d.margin),
+            justify = o.optBoolean("justify", d.justify),
+            keepScreenOn = o.optBoolean("screenOn", d.keepScreenOn),
+            followTts = o.optBoolean("follow", d.followTts),
+            volumeKeysTurnPages = o.optBoolean("volKeys", d.volumeKeysTurnPages),
+            librarySort = o.optString("sort", d.librarySort),
+            libraryGrid = o.optBoolean("grid", d.libraryGrid),
+        )
+    }
+}

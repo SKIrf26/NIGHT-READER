@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">Night Reader</string>
+    <color name="ic_bg">#FF1B2140</color>
+    <style name="Theme.NightReaderWear" parent="android:Theme.DeviceDefault">
+        <item name="android:windowBackground">@android:color/black</item>
+    </style>
+</resources>
