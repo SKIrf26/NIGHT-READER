@@ -9,7 +9,7 @@ val ksPass = project.extra["ksPass"] as String?
 val ksAlias = project.extra["ksAlias"] as String?
 val ksKeyPass = project.extra["ksKeyPass"] as String?
 val baseVersionCode = project.extra["baseVersionCode"] as Int
-val appVersionName = project.appVersionName
+val appVersionName = project.extra["appVersionName"] as String
 
 android {
     namespace = "app.nightowl.wear"
