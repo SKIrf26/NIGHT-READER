@@ -38,6 +38,9 @@ Not supported: DRM-protected Kindle/Adobe/Apple books (no app can legally open t
 - Audiobooks: speed 0.5–3.5×, skip silence, volume boost, configurable skip intervals, part list.
 - Notification, lock screen and Bluetooth/headset controls, plus "Open with Night Reader" from file managers.
 
+**Chromecast / Google Cast speakers**
+- Tap the Cast icon to play on any Cast speaker, Nest speaker, smart display or speaker group in your house. Audiobooks stream directly; ebooks are turned into audio on the phone a few minutes ahead and streamed. Sleep timer, bookmarks and progress keep working, and you can control it from the notification or lock screen.
+
 **Wear OS**
 - *Passthrough:* anything playing on the phone automatically shows in the watch's media controls.
 - *Watch app:* a full remote for the phone (play/pause, skip, chapters, speed, sleep timer, choose a book, bookmark).

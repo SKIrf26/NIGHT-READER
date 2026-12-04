@@ -65,6 +65,23 @@ data class NowPlaying(
 )
 
 /**
+ * A speaker outside the phone (Chromecast). The phone app supplies it; the hub routes
+ * playback, positions and jumps through it while it is connected.
+ */
+interface RemoteRoute {
+    val player: Player
+    val name: String
+    /** Start this book on the speaker at the given place. */
+    fun play(book: Book, at: Position)
+    /** Where the speaker is in the current book. */
+    fun position(): Position?
+    /** Jump within an ebook (read from here, bookmarks). */
+    fun jump(at: Position)
+    /** Fade-out support for the sleep timer (0..1). */
+    fun setVolume(v: Float) {}
+}
+
+/**
  * Process-wide playback controller shared by the UI, the media service, the
  * sleep timer and the Wear OS bridge. Lives on the main thread.
  */
@@ -87,6 +104,11 @@ object PlaybackHub {
     val sleep: StateFlow<SleepState> = _sleep
     private val _message = MutableStateFlow<String?>(null)
     val message: StateFlow<String?> = _message
+
+    private var remote: RemoteRoute? = null
+    private val _remoteName = MutableStateFlow<String?>(null)
+    /** Name of the speaker being cast to, or null when playing on this device. */
+    val remoteName: StateFlow<String?> = _remoteName
 
     /** Set by the media service so it can swap the session's player. */
     var onPlayerSwitched: ((Player) -> Unit)? = null
@@ -176,6 +198,57 @@ object PlaybackHub {
 
     fun clearMessage() { _message.value = null }
 
+    /** Moves playback of the current (or last) book to a speaker. */
+    fun attachRemote(route: RemoteRoute) {
+        val b = book ?: Library.books.value.filter { it.kind != BookKind.COMIC }.maxByOrNull { it.lastOpenedAt }
+        saveProgress()
+        _player.value?.pause()
+        remote = route
+        _remoteName.value = route.name
+        route.player.addListener(remoteListener)
+        ensureService()
+        switchTo(route.player)
+        if (b != null) {
+            book = Library.get(b.id)
+            if (b.kind == BookKind.EBOOK) Library.loadContent(b.id)?.let { prepareContent(it) }
+            route.play(Library.get(b.id) ?: b, Library.get(b.id)?.position ?: b.position)
+        }
+        publishNow()
+    }
+
+    /** Brings playback back to the phone, paused at the speaker's last position. */
+    fun detachRemote() {
+        val r = remote ?: return
+        val pos = r.position()
+        val id = book?.id
+        if (pos != null && id != null) Library.update(id) { it.copy(position = pos) }
+        r.player.removeListener(remoteListener)
+        remote = null
+        _remoteName.value = null
+        _cursor.value = null
+        book = null
+        if (id != null) open(id, pos) else switchTo(exoPlayer())
+    }
+
+    private val remoteListener = object : Player.Listener {
+        override fun onIsPlayingChanged(isPlaying: Boolean) = onPlayingChanged(isPlaying)
+        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO && book?.kind == BookKind.AUDIO) onChapterEnded()
+            publishNow()
+        }
+        override fun onPlaybackStateChanged(playbackState: Int) = publishNow()
+    }
+
+    /** Lets a speaker route report what is being read, so the reader can highlight it. */
+    fun setRemoteCursor(c: TtsCursor?) { if (remote != null) _cursor.value = c }
+
+    private fun prepareContent(c: BookContent) {
+        content = c
+        chapterChars = LongArray(c.chapters.size + 1).also { arr ->
+            c.chapters.forEachIndexed { i, ch -> arr[i + 1] = arr[i] + ch.charCount }
+        }
+    }
+
     // ------------------------------------------------------------------ opening
 
     fun open(bookId: String, at: Position? = null, autoplay: Boolean = false) {
@@ -184,6 +257,15 @@ object PlaybackHub {
         saveProgress()
         _player.value?.pause()
         ensureService()
+        remote?.let { route ->
+            if (b.kind == BookKind.COMIC) return
+            book = b
+            Library.update(b.id) { it.copy(lastOpenedAt = System.currentTimeMillis()) }
+            if (b.kind == BookKind.EBOOK) Library.loadContent(b.id)?.let { prepareContent(it) }
+            route.play(b, at ?: b.position)
+            publishNow()
+            return
+        }
         book = b
         Library.update(b.id) { it.copy(lastOpenedAt = System.currentTimeMillis()) }
         val pos = at ?: b.position
@@ -215,10 +297,7 @@ object PlaybackHub {
             }
             BookKind.EBOOK -> {
                 val c = Library.loadContent(b.id) ?: run { _message.value = "This book's text could not be loaded"; return }
-                content = c
-                chapterChars = LongArray(c.chapters.size + 1).also { arr ->
-                    c.chapters.forEachIndexed { i, ch -> arr[i + 1] = arr[i] + ch.charCount }
-                }
+                prepareContent(c)
                 val t = ttsPlayer()
                 val voice = b.voice
                 if (voice != null && voice.contains('|')) {
@@ -273,6 +352,7 @@ object PlaybackHub {
     fun seekTo(ms: Long) { _player.value?.seekTo(ms) }
 
     fun readFrom(chapter: Int, paragraph: Int, autoplay: Boolean = true) {
+        remote?.let { it.jump(Position(chapter, paragraph)); return }
         tts?.jumpTo(chapter, paragraph)
         if (autoplay) play()
     }
@@ -347,6 +427,7 @@ object PlaybackHub {
 
     private fun currentPosition(): Position? {
         val b = book ?: return null
+        remote?.let { return it.position() }
         val p = _player.value ?: return null
         return when (b.kind) {
             BookKind.AUDIO -> Position(chapter = p.currentMediaItemIndex, positionMs = p.currentPosition)
@@ -447,7 +528,7 @@ object PlaybackHub {
         val b = book ?: return
         when (b.kind) {
             BookKind.AUDIO -> _player.value?.seekTo(bm.position.chapter, bm.position.positionMs)
-            BookKind.EBOOK -> tts?.jumpTo(bm.position.chapter, bm.position.paragraph, bm.position.charOffset)
+            BookKind.EBOOK -> remote?.jump(bm.position) ?: tts?.jumpTo(bm.position.chapter, bm.position.paragraph, bm.position.charOffset)
             BookKind.COMIC -> {}
         }
         publishNow()
@@ -535,6 +616,7 @@ object PlaybackHub {
     private fun setVolume(v: Float) {
         exo?.volume = v
         tts?.ttsVolume = v
+        remote?.setVolume(v)
     }
 
     private fun restoreVolume() = setVolume(1f)

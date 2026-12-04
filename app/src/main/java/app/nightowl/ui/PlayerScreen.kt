@@ -104,9 +104,13 @@ fun PlayerScreen(nav: NavController, id: String) {
 
     Scaffold(topBar = {
         TopAppBar(
-            title = { Text("Now listening") },
+            title = {
+                val speaker by PlaybackHub.remoteName.collectAsStateWithLifecycle()
+                Text(speaker?.let { "On $it" } ?: "Now listening", maxLines = 1, overflow = TextOverflow.Ellipsis)
+            },
             navigationIcon = { IconButton(onClick = { nav.popBackStack() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
             actions = {
+                app.nightowl.cast.CastButton()
                 IconButton(onClick = { WearSync.sendToWatch(ctx, book) }) { Icon(Icons.Default.Watch, "Send to watch") }
                 IconButton(onClick = { showList = true }) { Icon(Icons.AutoMirrored.Filled.List, "Chapters") }
             },

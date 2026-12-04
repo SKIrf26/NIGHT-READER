@@ -150,6 +150,7 @@ fun LibraryScreen(nav: NavController) {
                 TopAppBar(
                     title = { Text("Night Reader", fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     actions = {
+                        app.nightowl.cast.CastButton()
                         IconButton(onClick = { searching = true }) { Icon(Icons.Default.Search, "Search") }
                         Box {
                             IconButton(onClick = { sortMenu = true }) { Icon(Icons.AutoMirrored.Filled.Sort, "Sort") }
