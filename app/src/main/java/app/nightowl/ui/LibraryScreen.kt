@@ -33,6 +33,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CreateNewFolder
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.NoteAdd
 import androidx.compose.material.icons.filled.RecordVoiceOver
@@ -94,6 +95,7 @@ fun LibraryScreen(nav: NavController) {
     var searching by remember { mutableStateOf(false) }
     var addMenu by remember { mutableStateOf(false) }
     var sortMenu by remember { mutableStateOf(false) }
+    var moreMenu by remember { mutableStateOf(false) }
     var menuFor by remember { mutableStateOf<Book?>(null) }
     var confirmDelete by remember { mutableStateOf<Book?>(null) }
 
@@ -162,11 +164,18 @@ fun LibraryScreen(nav: NavController) {
                                 }
                             }
                         }
-                        IconButton(onClick = { Prefs.update { it.copy(libraryGrid = !it.libraryGrid) } }) {
-                            Icon(if (s.libraryGrid) Icons.AutoMirrored.Filled.ViewList else Icons.Default.GridView, "Layout")
+                        Box {
+                            IconButton(onClick = { moreMenu = true }) { Icon(Icons.Default.MoreVert, "More") }
+                            DropdownMenu(moreMenu, { moreMenu = false }) {
+                                DropdownMenuItem(text = { Text(if (s.libraryGrid) "Show as list" else "Show as grid") },
+                                    leadingIcon = { Icon(if (s.libraryGrid) Icons.AutoMirrored.Filled.ViewList else Icons.Default.GridView, null) },
+                                    onClick = { moreMenu = false; Prefs.update { it.copy(libraryGrid = !it.libraryGrid) } })
+                                DropdownMenuItem(text = { Text("Voices") }, leadingIcon = { Icon(Icons.Default.RecordVoiceOver, null) },
+                                    onClick = { moreMenu = false; nav.navigate("voices") })
+                                DropdownMenuItem(text = { Text("Settings") }, leadingIcon = { Icon(Icons.Default.Settings, null) },
+                                    onClick = { moreMenu = false; nav.navigate("settings") })
+                            }
                         }
-                        IconButton(onClick = { nav.navigate("voices") }) { Icon(Icons.Default.RecordVoiceOver, "Voices") }
-                        IconButton(onClick = { nav.navigate("settings") }) { Icon(Icons.Default.Settings, "Settings") }
                     },
                 )
             }

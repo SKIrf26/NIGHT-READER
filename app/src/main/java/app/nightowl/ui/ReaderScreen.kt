@@ -218,7 +218,6 @@ fun ReaderScreen(nav: NavController, id: String) {
                 actions = {
                     app.nightowl.cast.CastButton()
                     IconButton(onClick = { showToc = true }) { Icon(Icons.AutoMirrored.Filled.List, "Contents") }
-                    IconButton(onClick = { showSearch = true }) { Icon(Icons.Default.Search, "Search") }
                     IconButton(onClick = { showLook = true }) { Icon(Icons.Default.FormatSize, "Appearance") }
                     Box {
                         IconButton(onClick = { more = true }) { Icon(Icons.Default.MoreVert, "More") }
@@ -229,6 +228,8 @@ fun ReaderScreen(nav: NavController, id: String) {
                                 PlaybackHub.addBookmark(at = Position(chapter, (listState.firstVisibleItemIndex - 1).coerceAtLeast(0)))
                                 UiEvents.snackbar.tryEmit("Bookmark added")
                             })
+                            DropdownMenuItem(text = { Text("Search in book") }, leadingIcon = { Icon(Icons.Default.Search, null) },
+                                onClick = { more = false; showSearch = true })
                             DropdownMenuItem(text = { Text("Voice for this book…") }, onClick = { more = false; nav.navigate("voices") })
                             if (hasPdf) DropdownMenuItem(text = { Text("Original PDF pages") }, onClick = { more = false; nav.navigate("pdf/$id") })
                             DropdownMenuItem(text = { Text("Settings") }, onClick = { more = false; nav.navigate("settings") })
