@@ -105,14 +105,14 @@ fun VoicesScreen(nav: NavController) {
                         Text("Want more natural voices?", fontWeight = FontWeight.SemiBold)
                         Text(
                             "Night Reader uses every text-to-speech engine on your phone. The most human-sounding free options:\n" +
-                                "• Speech Services by Google — choose voices marked Natural (download them in its settings).\n" +
-                                "• SherpaTTS — free, offline neural Piper & Kokoro voices.\n" +
+                                "• VoxSherpa TTS — free, offline Kokoro voices, the most human-sounding (needs a fast phone).\n" +
+                                "• Speech Services by Google — fast, good quality; download voices in its settings.\n" +
                                 "After installing, tap Refresh.",
                             style = MaterialTheme.typography.bodySmall,
                         )
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedButton(onClick = { openStore(ctx, "com.google.android.tts") }) { Text("Google voices") }
-                            OutlinedButton(onClick = { openStoreSearch(ctx, "SherpaTTS") }) { Text("SherpaTTS") }
+                            OutlinedButton(onClick = { openStoreSearch(ctx, "VoxSherpa TTS") }) { Text("VoxSherpa (Kokoro)") }
                             OutlinedButton(onClick = {
                                 runCatching { ctx.startActivity(Intent("com.android.settings.TTS_SETTINGS")) }
                             }) { Text("System TTS settings") }

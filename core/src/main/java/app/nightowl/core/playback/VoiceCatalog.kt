@@ -19,7 +19,7 @@ data class VoiceInfo(
 ) {
     val key: String get() = "$engine|$name"
     /** High / very-high quality voices are the neural "natural" ones on most engines. */
-    val natural: Boolean get() = quality >= Voice.QUALITY_HIGH
+    val natural: Boolean get() = quality >= Voice.QUALITY_HIGH || engine !in basicEngines
     val label: String get() {
         val variant = name.removePrefix(locale.toLanguageTag().lowercase()).trim('-', '_', ' ')
             .replace("-x-", " ").replace("x-", "").replace('-', ' ').replace('_', ' ')
@@ -27,6 +27,8 @@ data class VoiceInfo(
         return "${locale.displayName} · $variant"
     }
 }
+
+private val basicEngines = setOf("com.google.android.tts", "com.samsung.SMT", "com.svox.pico", "com.android.tts", "com.svox.classic")
 
 /** Finds every voice of every installed text-to-speech engine. */
 object VoiceCatalog {

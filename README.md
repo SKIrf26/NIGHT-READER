@@ -16,7 +16,7 @@ Not supported: DRM-protected Kindle/Adobe/Apple books (no app can legally open t
 
 **Read-aloud with natural voices**
 - Uses every text-to-speech engine on the phone. The Voices screen lists them all, filters to **Natural** (neural) voices, previews each one, and lets you set favorites and a per-book voice.
-- One-tap links to install the best free natural voices: *Speech Services by Google* (Natural voices) and *SherpaTTS* (offline Piper/Kokoro neural voices).
+- One-tap links to install the best free natural voices: *VoxSherpa TTS* (offline Kokoro neural voices, best quality on fast phones) and *Speech Services by Google*.
 - The spoken sentence and word are highlighted, and the reader auto-scrolls with the voice.
 - Speed, pitch, pause between sentences, skipping footnote numbers and web addresses.
 - A pronunciation-fix list teaches the voice how to say names it gets wrong.
