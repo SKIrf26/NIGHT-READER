@@ -7,12 +7,15 @@ import app.nightowl.core.model.Book
 import app.nightowl.core.model.BookKind
 import app.nightowl.core.playback.PlaybackHub
 import app.nightowl.core.wear.WearPaths
+import com.google.android.gms.wearable.CapabilityClient
+import com.google.android.gms.wearable.ChannelClient
 import com.google.android.gms.wearable.PutDataMapRequest
 import com.google.android.gms.wearable.Wearable
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -110,12 +113,39 @@ object WearSync {
         }
     }
 
+    /**
+     * Streams one file over its own channel. Only our output stream is closed: the watch
+     * closes the channel once it has read everything, so nothing is cut off. Retries twice.
+     */
+    private suspend fun sendFile(channels: ChannelClient, nodeId: String, path: String, open: () -> InputStream?) {
+        var lastError: Exception? = null
+        repeat(3) { attempt ->
+            try {
+                val ch = channels.openChannel(nodeId, path).await()
+                val out = channels.getOutputStream(ch).await()
+                out.use { o -> open()?.use { it.copyTo(o, 64 * 1024) } }
+                return
+            } catch (e: Exception) {
+                lastError = e
+                delay(1500L * (attempt + 1))
+            }
+        }
+        throw lastError ?: IllegalStateException("send failed")
+    }
+
     /** Copies a book (audio files, or the parsed text for ebooks) to every connected watch. */
     fun sendToWatch(context: Context, book: Book) {
         scope.launch {
             try {
-                val nodes = Wearable.getNodeClient(app).connectedNodes.await()
-                if (nodes.isEmpty()) { _transfer.value = "No watch connected"; return@launch }
+                val connected = Wearable.getNodeClient(app).connectedNodes.await()
+                if (connected.isEmpty()) { _transfer.value = "No watch connected. Check the watch is paired and nearby."; return@launch }
+                val nodes = Wearable.getCapabilityClient(app)
+                    .getCapability("night_reader_watch", CapabilityClient.FILTER_REACHABLE).await().nodes
+                if (nodes.isEmpty()) {
+                    _transfer.value = "Night Reader isn't installed on your watch, or it came from a different place than the phone app. " +
+                        "Install it from the Play Store on the watch (Apps on your phone)."
+                    return@launch
+                }
                 val channels = Wearable.getChannelClient(app)
                 val dir = Library.bookDir(book.id)
                 // what to send: name -> stream opener
@@ -138,14 +168,9 @@ object WearSync {
                 for (node in nodes) {
                     files.forEachIndexed { i, (name, open) ->
                         _transfer.value = "Sending to ${node.displayName}: ${i + 1}/${files.size}"
-                        val ch = channels.openChannel(node.id, "${WearPaths.FILE_PREFIX}${book.id}/$name").await()
-                        val out = channels.getOutputStream(ch).await()
-                        open()?.use { input -> out.use { input.copyTo(it, 64 * 1024) } } ?: out.close()
-                        channels.close(ch).await()
+                        sendFile(channels, node.id, "${WearPaths.FILE_PREFIX}${book.id}/$name", open)
                     }
-                    val ch = channels.openChannel(node.id, "${WearPaths.DONE_PREFIX}${book.id}").await()
-                    channels.getOutputStream(ch).await().use { it.write(meta.toString().toByteArray()) }
-                    channels.close(ch).await()
+                    sendFile(channels, node.id, "${WearPaths.DONE_PREFIX}${book.id}") { meta.toString().byteInputStream() }
                 }
                 Library.update(book.id) { it.copy(onWatch = true) }
                 _transfer.value = "“${book.title}” is on your watch"
