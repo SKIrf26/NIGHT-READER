@@ -139,13 +139,12 @@ object WearSync {
             try {
                 val connected = Wearable.getNodeClient(app).connectedNodes.await()
                 if (connected.isEmpty()) { _transfer.value = "No watch connected. Check the watch is paired and nearby."; return@launch }
-                val nodes = Wearable.getCapabilityClient(app)
-                    .getCapability("night_reader_watch", CapabilityClient.FILTER_REACHABLE).await().nodes
-                if (nodes.isEmpty()) {
-                    _transfer.value = "Night Reader isn't installed on your watch, or it came from a different place than the phone app. " +
-                        "Install it from the Play Store on the watch (Apps on your phone)."
-                    return@launch
-                }
+                // Prefer watches that advertise Night Reader; fall back to every connected watch
+                val withApp = runCatching {
+                    Wearable.getCapabilityClient(app)
+                        .getCapability("night_reader_watch", CapabilityClient.FILTER_REACHABLE).await().nodes
+                }.getOrDefault(emptySet())
+                val nodes = withApp.ifEmpty { connected.toSet() }
                 val channels = Wearable.getChannelClient(app)
                 val dir = Library.bookDir(book.id)
                 // what to send: name -> stream opener
@@ -175,7 +174,8 @@ object WearSync {
                 Library.update(book.id) { it.copy(onWatch = true) }
                 _transfer.value = "“${book.title}” is on your watch"
             } catch (e: Exception) {
-                _transfer.value = "Couldn't send to watch: ${e.message ?: e.javaClass.simpleName}"
+                _transfer.value = "Couldn't send to watch. Make sure Night Reader is installed and up to date on the watch, " +
+                    "open it once, then try again. (${e.message ?: e.javaClass.simpleName})"
             }
         }
     }

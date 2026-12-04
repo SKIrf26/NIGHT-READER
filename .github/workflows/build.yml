@@ -48,6 +48,12 @@ jobs:
           chmod +x gradlew
           ./gradlew --stacktrace :app:assembleRelease :wear:assembleRelease :app:bundleRelease :wear:bundleRelease
 
+      - name: Check watch app keeps its phone-link capability
+        run: |
+          AAPT2=$(ls -d $ANDROID_HOME/build-tools/*/ | sort -V | tail -1)aapt2
+          $AAPT2 dump resources wear/build/outputs/apk/release/wear-release.apk | grep -q "android_wear_capabilities" \
+            && echo "capability present" || (echo "::error::android_wear_capabilities was stripped from the watch app"; exit 1)
+
       - name: Collect outputs
         run: |
           mkdir -p out
