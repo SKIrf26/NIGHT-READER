@@ -1,0 +1,462 @@
+12-04 16:40:25.590   969   969 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-04 16:40:25.591   524   524 D CompatibilityChangeReporter: Compat change id reported: 135634846; UID 1073; state: DISABLED
+12-04 16:40:25.591   524   554 W ActivityManager: com.google.android.networkstack.tethering inode == 0 (b/152760674)
+12-04 16:40:25.591   524   554 W ActivityManager: com.google.android.gms inode == 0 (b/152760674)
+12-04 16:40:25.591   524   524 D ConnectivityModuleConnector: Networking module service start requested
+12-04 16:40:25.591   524   524 D NetworkStackClient: Network stack service start requested
+12-04 16:40:25.592   524   524 V SystemServerTiming: StartNetworkStack took to complete: 3ms
+12-04 16:40:25.592   524   524 D SystemServerTiming: StartTethering
+12-04 16:40:25.592   524   524 D ConnectivityModuleConnector: Starting networking module android.net.ITetheringConnector
+12-04 16:40:25.592   524   524 D ConnectivityModuleConnector: Starting networking module in network_stack process
+12-04 16:40:25.592   524   524 D ConnectivityModuleConnector: Networking module service start requested
+12-04 16:40:25.592   524   524 V SystemServerTiming: StartTethering took to complete: 0ms
+12-04 16:40:25.592   524   524 D SystemServerTiming: MakeCountryDetectionServiceReady
+12-04 16:40:25.592   524   524 V SystemServerTiming: MakeCountryDetectionServiceReady took to complete: 0ms
+12-04 16:40:25.592   524   524 D SystemServerTiming: MakeNetworkTimeUpdateReady
+12-04 16:40:25.593   524   524 D ConnectivityService: requestNetwork for uid/pid:1000/524 activeRequest: null callbackRequest: 14 [NetworkRequest [ REQUEST id=15, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 1000 RequestorUid: 1000 RequestorPkg: android UnderlyingNetworks: Null] ]] callback flags: 0 order: 2147483647
+12-04 16:40:25.593   524   770 D ConnectivityService: NetReassign [no changes] [c 0] [a 0] [i 0]
+12-04 16:40:25.593   524   524 V SystemServerTiming: MakeNetworkTimeUpdateReady took to complete: 1ms
+12-04 16:40:25.593   524   524 D SystemServerTiming: MakeInputManagerServiceReady
+12-04 16:40:25.594   524   524 I InputManager: Enabling motion classifier because just booted: feature enabled, long press timeout = 400
+12-04 16:40:25.594   524   524 I InputProcessor: Enabling motion classifier
+12-04 16:40:25.595   524   629 I InputReader: Reconfiguring input devices, changes=DEVICE_ALIAS
+12-04 16:40:25.596   524   524 V SystemServerTiming: MakeInputManagerServiceReady took to complete: 3ms
+12-04 16:40:25.596   524   524 D SystemServerTiming: MakeTelephonyRegistryReady
+12-04 16:40:25.596   524   524 V SystemServerTiming: MakeTelephonyRegistryReady took to complete: 0ms
+12-04 16:40:25.596   524   524 D SystemServerTiming: MakeMediaRouterServiceReady
+--
+12-04 16:40:59.486  4356  4356 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-04 16:40:59.486  1406  3797 I NearbyDiscovery: DiscoveryController, showNotification, itemSize=0 [CONTEXT service_id=265 ]
+12-04 16:40:59.488  1406  3797 I NearbyDiscovery: Show notifications: 0 total, no changes since last shown, no-op. [CONTEXT service_id=265 ]
+12-04 16:40:59.489   524   906 D CompatibilityChangeReporter: Compat change id reported: 218533173; UID 10131; state: ENABLED
+12-04 16:40:59.503  1406  3750 I NearbyShared: FastPairSlice: enableBindServiceForDiscoveryItem called, isBind = false
+12-04 16:40:59.507  4356  4356 I AndroidRuntime: Using default boot image
+12-04 16:40:59.507  4356  4356 I AndroidRuntime: Leaving lock profiling enabled
+12-04 16:40:59.507  4239  4322 I SnapshotHandler: Unable to retrieve flag snapshot for com.google.android.libraries.notifications.platform#com.google.android.apps.messaging, using defaults.
+12-04 16:40:59.512  4356  4356 I app_process: Core platform API reporting enabled, enforcing=false
+12-04 16:40:59.513  4356  4356 I app_process: Using CollectorTypeCC GC.
+12-04 16:40:59.517  1455  1567 I Icing   : Indexing com.google.android.gms-internal.3p:MobileApplication from com.google.android.gms
+12-04 16:40:59.524  4239  4351 I CarrierServices: [53] bqbp.a: Initializing Carrier Services Logging.
+12-04 16:40:59.530  4239  4368 I SnapshotHandler: Unable to retrieve flag snapshot for com.google.android.libraries.internal.growth.growthkit#com.google.android.apps.messaging, using defaults.
+12-04 16:40:59.552  4239  4368 I GnpSdk  : GrowthKit is disabled by Phenotype flag.
+12-04 16:40:59.603   524  2080 D PackageManager: Instant App installer not found with android.intent.action.INSTALL_INSTANT_APP_PACKAGE
+12-04 16:40:59.603   524  2080 D PackageManager: Clear ephemeral installer activity
+12-04 16:40:59.611  4239  4322 D WM-PackageManagerHelper: androidx.work.impl.background.systemjob.SystemJobService enabled
+12-04 16:40:59.611  4239  4322 D WM-Schedulers: Created SystemJobScheduler and enabled SystemJobService
+12-04 16:40:59.627  1406  1716 I FontLog : Fetch {Noto Color Emoji Compat, wdth 100.0, wght 400, ital 0.0, bestEffort false} end status Status{statusCode=SUCCESS, resolution=null} [CONTEXT service_id=132 ]
+12-04 16:40:59.634  1455  1567 I Icing   : Indexing done com.google.android.gms-internal.3p:MobileApplication
+12-04 16:40:59.637   524  2089 D CompatibilityChangeReporter: Compat change id reported: 154726397; UID 10131; state: DISABLED
+12-04 16:40:59.637   524  2089 D CompatibilityChangeReporter: Compat change id reported: 154726397; UID 10131; state: ENABLED
+12-04 16:40:59.650  2583  2583 D CompatibilityChangeReporter: Compat change id reported: 150939131; UID 10099; state: ENABLED
+12-04 16:40:59.651  2583  2583 I ProvidersCache: Updating roots due to change on user 0at content://com.android.externalstorage.documents
+12-04 16:40:59.652  2583  2583 I ProvidersCache: Updating roots due to change on user 0at content://com.android.externalstorage.documents
+12-04 16:40:59.653  2583  2583 I ProvidersCache: Updating roots due to change on user 0at content://com.android.externalstorage.documents
+12-04 16:40:59.659  1740  3375 W A       : [Download] response code: 400
+12-04 16:40:59.662  1609  1609 I AiAiEcho: AppFetcherImpl onPackageChanged com.android.intentresolver.
+12-04 16:40:59.666  1609  3480 I AiAiEcho: AppIndexer Package:[com.android.intentresolver] UserProfile:[0] Enabled:[true].
+12-04 16:40:59.666  1609  3480 I AiAiEcho: AppFetcherImplV2 updateApps package:[com.android.intentresolver], userId:[0], reason:[package is updated.].
+12-04 16:40:59.700  1406  2937 I FontLog : Pulling font file for id = 5, cache size = 5 [CONTEXT service_id=132 ]
+12-04 16:40:59.703  1406  2937 I FontLog : Pulling font file for id = 5, cache size = 5 [CONTEXT service_id=132 ]
+--
+12-04 16:41:00.130  4356  4356 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-04 16:41:00.131   524   999 D PackageManager: Instant App installer not found with android.intent.action.INSTALL_INSTANT_APP_PACKAGE
+12-04 16:41:00.131   524   999 D PackageManager: Clear ephemeral installer activity
+12-04 16:41:00.137  1406  1413 I .gms.persistent: Background young concurrent copying GC freed 150409(7366KB) AllocSpace objects, 9(464KB) LOS objects, 19% free, 19MB/24MB, paused 28.475ms,29us total 1.504s
+12-04 16:41:00.150  4356  4356 D UiAutomationConnection: Created on user UserHandle{0}
+12-04 16:41:00.150  4356  4356 I UiAutomation: Initialized for user 0 on display 0
+12-04 16:41:00.150  4356  4356 W UiAutomation: Created with deprecatead constructor, assumes DEFAULT_DISPLAY
+12-04 16:41:00.151  4243  4372 D CompatibilityChangeReporter: Compat change id reported: 158482162; UID 10131; state: ENABLED
+12-04 16:41:00.153   524   999 D CompatibilityChangeReporter: Compat change id reported: 158482162; UID 10131; state: ENABLED
+12-04 16:41:00.157  4239  4335 D CompatibilityChangeReporter: Compat change id reported: 183155436; UID 10128; state: ENABLED
+12-04 16:41:00.117  4356  4356 W main    : type=1400 audit(0.0:22): avc:  denied  { read } for  name="u:object_r:build_attestation_prop:s0" dev="tmpfs" ino=86 scontext=u:r:shell:s0 tcontext=u:object_r:build_attestation_prop:s0 tclass=file permissive=0
+12-04 16:41:00.164   524  1563 W ProcessStats: Tracking association SourceState{e3ac539 android.process.acore/10087 BFgs #2371} whose proc state 4 is better than process ProcessState{a2e83ac com.google.android.contacts/10154 pkg=com.google.android.contacts} proc state 13 (16336 skipped)
+12-04 16:41:00.171  4239  4335 I Bugle   : TelephonySyncManager: Starting full sync, reason: 7
+12-04 16:41:00.172  4239  4364 D CompatibilityChangeReporter: Compat change id reported: 194532703; UID 10128; state: ENABLED
+12-04 16:41:00.174  4239  4364 D CompatibilityChangeReporter: Compat change id reported: 253665015; UID 10128; state: ENABLED
+12-04 16:41:00.125  4356  4356 W main    : type=1400 audit(0.0:23): avc:  denied  { read } for  name="u:object_r:build_attestation_prop:s0" dev="tmpfs" ino=86 scontext=u:r:shell:s0 tcontext=u:object_r:build_attestation_prop:s0 tclass=file permissive=0
+12-04 16:41:00.177   524   822 D CompatibilityChangeReporter: Compat change id reported: 253665015; UID 10128; state: ENABLED
+12-04 16:41:00.178   524   822 D CompatibilityChangeReporter: Compat change id reported: 194532703; UID 10128; state: ENABLED
+12-04 16:41:00.183   524   524 W Looper  : Slow dispatch took 170ms main h=com.android.server.alarm.AlarmManagerService$AlarmHandler c=com.android.server.alarm.AlarmManagerService$3$$ExternalSyntheticLambda0@b91b818 m=0
+12-04 16:41:00.183   524   524 I RegistrationProxy: onServiceConnected: com.android.rkpdapp.service.RemoteProvisioningService
+12-04 16:41:00.362     0     0 I servicemanager: Found android.hardware.security.keymint.IRemotelyProvisionedComponent/default in device VINTF manifest.
+12-04 16:41:00.192   524  2077 I RegistrationProxy: IGetRegistrationCallback.onSuccess
+12-04 16:41:00.193   524  2078 D AccessibilityManagerService: changeCurrentUserForTestAutomationIfNeededLocked(0): ignoring because device doesn't support visible background users
+12-04 16:41:00.195   524   535 I system_server: Background young concurrent copying GC freed 618326(23MB) AllocSpace objects, 64(1228KB) LOS objects, 45% free, 28MB/51MB, paused 119us,123us total 390.928ms
+12-04 16:41:00.200   337   368 I netd    : tetherGetStats() -> {[]} <2.43ms>
+12-04 16:41:00.211   524   599 D CompatibilityChangeReporter: Compat change id reported: 271850009; UID 10128; state: ENABLED
+--
+12-04 16:41:01.717  4356  4356 D AndroidRuntime: Shutting down VM
+12-04 16:41:01.718  4042  4082 E gs.intelligence: No package ID ff found for resource ID 0xffffffff.
+12-04 16:41:01.718  4042  4082 E gs.intelligence: No package ID ff found for resource ID 0xffffffff.
+12-04 16:41:01.718  4042  4082 E gs.intelligence: No package ID ff found for resource ID 0xffffffff.
+12-04 16:41:01.718  4042  4082 E gs.intelligence: No package ID ff found for resource ID 0xffffffff.
+12-04 16:41:01.718  4042  4082 E gs.intelligence: No package ID ff found for resource ID 0xffffffff.
+12-04 16:41:01.718  4042  4082 E gs.intelligence: No package ID ff found for resource ID 0xffffffff.
+12-04 16:41:01.719  4042  4082 E gs.intelligence: No package ID ff found for resource ID 0xffffffff.
+12-04 16:41:01.719  4042  4082 E gs.intelligence: No package ID ff found for resource ID 0xffffffff.
+12-04 16:41:01.719  4042  4082 E gs.intelligence: No package ID ff found for resource ID 0xffffffff.
+12-04 16:41:01.720  4042  4082 E gs.intelligence: No package ID ff found for resource ID 0xffffffff.
+12-04 16:41:01.720  4042  4082 E gs.intelligence: No package ID ff found for resource ID 0xffffffff.
+12-04 16:41:01.720   524  2090 I RegistrationProxy: IGetRegistrationCallback.onSuccess
+12-04 16:41:01.720  4042  4082 E gs.intelligence: No package ID ff found for resource ID 0xffffffff.
+12-04 16:41:01.720  4042  4082 E gs.intelligence: No package ID ff found for resource ID 0xffffffff.
+12-04 16:41:01.720  4042  4082 E gs.intelligence: No package ID ff found for resource ID 0xffffffff.
+12-04 16:41:01.720  4042  4082 E gs.intelligence: No package ID ff found for resource ID 0xffffffff.
+12-04 16:41:01.720  4042  4082 E gs.intelligence: No package ID ff found for resource ID 0xffffffff.
+12-04 16:41:01.721  4042  4082 E gs.intelligence: No package ID ff found for resource ID 0xffffffff.
+12-04 16:41:01.721  4042  4082 E gs.intelligence: No package ID ff found for resource ID 0xffffffff.
+12-04 16:41:01.721  4042  4082 E gs.intelligence: No package ID ff found for resource ID 0xffffffff.
+12-04 16:41:01.721  4042  4082 E gs.intelligence: No package ID ff found for resource ID 0xffffffff.
+12-04 16:41:01.721  4042  4082 E gs.intelligence: No package ID ff found for resource ID 0xffffffff.
+12-04 16:41:01.721  4042  4082 E gs.intelligence: No package ID ff found for resource ID 0xffffffff.
+12-04 16:41:01.721  4042  4082 E gs.intelligence: No package ID ff found for resource ID 0xffffffff.
+12-04 16:41:01.721  4042  4082 E gs.intelligence: No package ID ff found for resource ID 0xffffffff.
+--
+12-04 16:42:43.768  6871  6871 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-04 16:42:43.788  6871  6871 I AndroidRuntime: Using default boot image
+12-04 16:42:43.788  6871  6871 I AndroidRuntime: Leaving lock profiling enabled
+12-04 16:42:43.793  6871  6871 I app_process: Core platform API reporting enabled, enforcing=false
+12-04 16:42:43.793  6871  6871 I app_process: Using CollectorTypeCC GC.
+12-04 16:42:43.914  6871  6871 D nativeloader: InitDefaultPublicLibraries for_preload=1: libandroid.so:libaaudio.so:libamidi.so:libbinder_ndk.so:libc.so:libcamera2ndk.so:libdl.so:libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libicu.so:libicui18n.so:libicuuc.so:libjnigraphics.so:liblog.so:libmediandk.so:libm.so:libnativehelper.so:libnativewindow.so:libOpenMAXAL.so:libOpenSLES.so:libRS.so:libstdc++.so:libsync.so:libvulkan.so:libwebviewchromium_plat_support.so:libz.so
+12-04 16:42:43.937  6871  6871 D app_process: Time zone APEX ICU file found: /apex/com.android.tzdata/etc/icu/icu_tzdata.dat
+12-04 16:42:43.938  6871  6871 D app_process: I18n APEX ICU file found: /apex/com.android.i18n/etc/icu/icudt72l.dat
+12-04 16:42:43.954  6871  6871 W app_process: Unexpected CPU variant for x86: x86_64.
+12-04 16:42:43.954  6871  6871 W app_process: Known variants: atom, sandybridge, silvermont, goldmont, goldmont-plus, tremont, kabylake, default
+12-04 16:42:43.959  6871  6871 W app_process: ClassLoaderContext shared library size mismatch. Expected=2, found=0 (PCL[]{PCL[/system/framework/android.test.base.jar*836642756]#PCL[/system/framework/android.test.mock.jar*3186112116]} | PCL[])
+12-04 16:42:43.961  6871  6871 W app_process: ClassLoaderContext classpath size mismatch. expected=0, found=1 (PCL[]{PCL[/system/framework/android.test.runner.jar*4168958247]{PCL[/system/framework/android.test.base.jar*836642756]#PCL[/system/framework/android.test.mock.jar*3186112116]}#PCL[/system/framework/android.test.base.jar*836642756]} | PCL[/system/framework/android.test.runner.jar*4168958247])
+12-04 16:42:43.992  6871  6871 W libc    : Access denied finding property "ro.product.name_for_attestation"
+12-04 16:42:43.992  6871  6871 W libc    : Access denied finding property "ro.product.brand_for_attestation"
+12-04 16:42:43.993  6871  6871 W libc    : Access denied finding property "ro.product.model_for_attestation"
+12-04 16:42:43.994  6871  6871 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-04 16:42:43.989  6871  6871 W main    : type=1400 audit(0.0:48): avc:  denied  { read } for  name="u:object_r:build_attestation_prop:s0" dev="tmpfs" ino=86 scontext=u:r:shell:s0 tcontext=u:object_r:build_attestation_prop:s0 tclass=file permissive=0
+12-04 16:42:43.999  6871  6871 D UiAutomationConnection: Created on user UserHandle{0}
+12-04 16:42:43.999  6871  6871 I UiAutomation: Initialized for user 0 on display 0
+12-04 16:42:43.999  6871  6871 W UiAutomation: Created with deprecatead constructor, assumes DEFAULT_DISPLAY
+12-04 16:42:43.989  6871  6871 W main    : type=1400 audit(0.0:49): avc:  denied  { read } for  name="u:object_r:build_attestation_prop:s0" dev="tmpfs" ino=86 scontext=u:r:shell:s0 tcontext=u:object_r:build_attestation_prop:s0 tclass=file permissive=0
+12-04 16:42:43.989  6871  6871 W main    : type=1400 audit(0.0:50): avc:  denied  { read } for  name="u:object_r:build_attestation_prop:s0" dev="tmpfs" ino=86 scontext=u:r:shell:s0 tcontext=u:object_r:build_attestation_prop:s0 tclass=file permissive=0
+12-04 16:42:44.005   524  2051 D AccessibilityManagerService: changeCurrentUserForTestAutomationIfNeededLocked(0): ignoring because device doesn't support visible background users
+12-04 16:42:44.005   524  2051 I UiAutomationManager: Registering UiTestAutomationService (id=com.android.server.accessibility/UiAutomation) when called by user 0
+12-04 16:42:44.010   524  2051 W WindowMagnificationMgr: requestConnection duplicated request: connect=false, mConnectionState=DISCONNECTED
+12-04 16:42:44.012  1609  1649 I AiAiEcho: Settings changed for uri: content://settings/secure/accessibility_enabled
+12-04 16:42:44.015  1609  1865 I AiAiEcho: Predicting[0]: 
+12-04 16:42:44.016  6871  6885 V UiAutomation: Init UiAutomation@d584aa3[id=2, displayId=0, flags=0]
+12-04 16:42:44.016   524  2080 W WindowMagnificationMgr: requestConnection duplicated request: connect=false, mConnectionState=DISCONNECTED
+12-04 16:42:44.017  1609  1865 I AiAiEcho: EchoTargets: 
+12-04 16:42:44.017  1609  1865 I AiAiEcho: Filtered by AiAi flag check: 
+12-04 16:42:44.017  1609  1865 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-04 16:42:44.018  1609  1865 I AiAiEcho: Predicting[0]: 
+12-04 16:42:44.018  1609  1865 I AiAiEcho: EchoTargets: 
+12-04 16:42:44.018  1609  1865 I AiAiEcho: Filtered by AiAi flag check: 
+12-04 16:42:44.018  1609  1865 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-04 16:42:44.020  1609  1865 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0 (types=[])
+12-04 16:42:44.020  1609  1865 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0 (types=[])
+12-04 16:42:44.023   524   524 D BatterySaverPolicy: accessibility changed to true, updating policy.
+12-04 16:42:44.027  1609  1655 I AiAiEcho: Settings changed for uri: content://settings/secure/accessibility_enabled
+12-04 16:42:44.027  1609  1865 I AiAiEcho: Predicting[0]: 
+--
+12-04 16:42:45.106  6871  6871 D AndroidRuntime: Shutting down VM
+12-04 16:42:45.106  1609  1865 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0 (types=[])
+12-04 16:42:45.107   524   524 D BatterySaverPolicy: accessibility changed to false, updating policy.
+12-04 16:42:45.108   839   839 W PageIndicator: Total number of pages invalid: 0. Assuming 1 page.
+12-04 16:42:45.111  1641  1709 I A       : Initializing all components
+12-04 16:42:45.111  1641  2270 I A       : onIsEnabledChanged, isEnabled: false
+12-04 16:42:45.111  1641  1709 I A       : APA or Classic session decision: SessionDecision(sessionVariance=CLASSIC, platformVariance=CLASSIC, justification=CURRENT_PLATFORM_VARIANCE).
+12-04 16:42:45.111  1641  2270 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-04 16:42:45.111  1641  2270 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-04 16:42:45.111  1641  1709 I A       : [Memory] eligibility: StashEligibility{6}
+12-04 16:42:45.111  1641  2270 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-04 16:42:45.111  1641  2270 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-04 16:42:45.111  1641  2270 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-04 16:42:45.112  1641  2270 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-04 16:42:45.112  1641  2270 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-04 16:42:45.112  1641  2270 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-04 16:42:45.112  1641  2270 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-04 16:42:45.112  1641  2270 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-04 16:42:45.112  1641  2270 I A       : onOpaVisibilityChanged: false
+12-04 16:42:45.112  1641  2270 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-04 16:42:45.112  1641  2270 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-04 16:42:45.112  1641  2270 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-04 16:42:45.112  1641  2270 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-04 16:42:45.112  1641  2270 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-04 16:42:45.112  1641  2270 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-04 16:42:45.112  1641  2270 I A       : Setting session to type: NO_SESSION
+--
+12-04 16:43:17.040  7107  7107 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-04 16:43:17.043  7107  7107 I AndroidRuntime: Using default boot image
+12-04 16:43:17.043  7107  7107 I AndroidRuntime: Leaving lock profiling enabled
+12-04 16:43:17.045  7107  7107 I app_process: Core platform API reporting enabled, enforcing=false
+12-04 16:43:17.046  7107  7107 I app_process: Using CollectorTypeCC GC.
+12-04 16:43:17.096  7107  7107 D nativeloader: InitDefaultPublicLibraries for_preload=1: libandroid.so:libaaudio.so:libamidi.so:libbinder_ndk.so:libc.so:libcamera2ndk.so:libdl.so:libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libicu.so:libicui18n.so:libicuuc.so:libjnigraphics.so:liblog.so:libmediandk.so:libm.so:libnativehelper.so:libnativewindow.so:libOpenMAXAL.so:libOpenSLES.so:libRS.so:libstdc++.so:libsync.so:libvulkan.so:libwebviewchromium_plat_support.so:libz.so
+12-04 16:43:17.105  7107  7107 D app_process: Time zone APEX ICU file found: /apex/com.android.tzdata/etc/icu/icu_tzdata.dat
+12-04 16:43:17.105  7107  7107 D app_process: I18n APEX ICU file found: /apex/com.android.i18n/etc/icu/icudt72l.dat
+12-04 16:43:17.111  7107  7107 W app_process: Unexpected CPU variant for x86: x86_64.
+12-04 16:43:17.111  7107  7107 W app_process: Known variants: atom, sandybridge, silvermont, goldmont, goldmont-plus, tremont, kabylake, default
+12-04 16:43:17.112  7107  7107 W app_process: ClassLoaderContext shared library size mismatch. Expected=2, found=0 (PCL[]{PCL[/system/framework/android.test.base.jar*836642756]#PCL[/system/framework/android.test.mock.jar*3186112116]} | PCL[])
+12-04 16:43:17.113  7107  7107 W app_process: ClassLoaderContext classpath size mismatch. expected=0, found=1 (PCL[]{PCL[/system/framework/android.test.runner.jar*4168958247]{PCL[/system/framework/android.test.base.jar*836642756]#PCL[/system/framework/android.test.mock.jar*3186112116]}#PCL[/system/framework/android.test.base.jar*836642756]} | PCL[/system/framework/android.test.runner.jar*4168958247])
+12-04 16:43:17.134  7107  7107 W libc    : Access denied finding property "ro.product.name_for_attestation"
+12-04 16:43:17.134  7107  7107 W libc    : Access denied finding property "ro.product.brand_for_attestation"
+12-04 16:43:17.134  7107  7107 W libc    : Access denied finding property "ro.product.model_for_attestation"
+12-04 16:43:17.135  7107  7107 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-04 16:43:17.133  7107  7107 W main    : type=1400 audit(0.0:53): avc:  denied  { read } for  name="u:object_r:build_attestation_prop:s0" dev="tmpfs" ino=86 scontext=u:r:shell:s0 tcontext=u:object_r:build_attestation_prop:s0 tclass=file permissive=0
+12-04 16:43:17.139  7107  7107 D UiAutomationConnection: Created on user UserHandle{0}
+12-04 16:43:17.139  7107  7107 I UiAutomation: Initialized for user 0 on display 0
+12-04 16:43:17.139  7107  7107 W UiAutomation: Created with deprecatead constructor, assumes DEFAULT_DISPLAY
+12-04 16:43:17.133  7107  7107 W main    : type=1400 audit(0.0:54): avc:  denied  { read } for  name="u:object_r:build_attestation_prop:s0" dev="tmpfs" ino=86 scontext=u:r:shell:s0 tcontext=u:object_r:build_attestation_prop:s0 tclass=file permissive=0
+12-04 16:43:17.141   524  2079 D AccessibilityManagerService: changeCurrentUserForTestAutomationIfNeededLocked(0): ignoring because device doesn't support visible background users
+12-04 16:43:17.141   524  2079 I UiAutomationManager: Registering UiTestAutomationService (id=com.android.server.accessibility/UiAutomation) when called by user 0
+12-04 16:43:17.133  7107  7107 W main    : type=1400 audit(0.0:55): avc:  denied  { read } for  name="u:object_r:build_attestation_prop:s0" dev="tmpfs" ino=86 scontext=u:r:shell:s0 tcontext=u:object_r:build_attestation_prop:s0 tclass=file permissive=0
+12-04 16:43:17.145   524  2079 W WindowMagnificationMgr: requestConnection duplicated request: connect=false, mConnectionState=DISCONNECTED
+12-04 16:43:17.146   524   906 W WindowMagnificationMgr: requestConnection duplicated request: connect=false, mConnectionState=DISCONNECTED
+12-04 16:43:17.146  1609  1648 I AiAiEcho: Settings changed for uri: content://settings/secure/accessibility_enabled
+12-04 16:43:17.146  7107  7121 V UiAutomation: Init UiAutomation@e0b5aad[id=3, displayId=0, flags=0]
+12-04 16:43:17.150  1609  1865 I AiAiEcho: Predicting[0]: 
+12-04 16:43:17.150  1609  1865 I AiAiEcho: EchoTargets: 
+12-04 16:43:17.150  1609  1865 I AiAiEcho: Filtered by AiAi flag check: 
+12-04 16:43:17.150  1609  1865 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-04 16:43:17.152  1609  1865 I AiAiEcho: Predicting[0]: 
+12-04 16:43:17.152  1609  1865 I AiAiEcho: EchoTargets: 
+12-04 16:43:17.152  1609  1865 I AiAiEcho: Filtered by AiAi flag check: 
+12-04 16:43:17.152  1609  1865 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-04 16:43:17.155  1609  1865 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0 (types=[])
+12-04 16:43:17.157  1609  1865 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0 (types=[])
+12-04 16:43:17.158  1740  2289 I A       : NGA disabled since it's running Panthera and at least one a11y feature is on.
+12-04 16:43:17.158  1740  2289 I A       : Nga state changed to NgaStateDetails{state=DISABLED, isSpecialExperience=false}
+12-04 16:43:17.161   839   839 W PageIndicator: Total number of pages invalid: 0. Assuming 1 page.
+--
+12-04 16:43:18.216  7107  7107 D AndroidRuntime: Shutting down VM
+12-04 16:43:18.216  1641  2271 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-04 16:43:18.216  1641  2271 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-04 16:43:18.216  1641  2271 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-04 16:43:18.216  1641  2271 I A       : onOpaVisibilityChanged: false
+12-04 16:43:18.216  1641  2271 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-04 16:43:18.216  1641  2271 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-04 16:43:18.216  1641  2271 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-04 16:43:18.216  1641  2271 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-04 16:43:18.216  1641  2271 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-04 16:43:18.217  1641  2271 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-04 16:43:18.217  1641  2271 I A       : Setting session to type: NO_SESSION
+12-04 16:43:18.217  1641  2271 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-04 16:43:18.217  1641  2271 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-04 16:43:18.217  1641  2271 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-04 16:43:18.217  1641  2271 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-04 16:43:18.217  1641  2271 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-04 16:43:18.217  1641  2271 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-04 16:43:18.217  1641  2271 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-04 16:43:18.217  1641  2271 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-04 16:43:18.217  1641  2271 I A       : setNavBarVisible: GestureNavBarVisible{navbarVisible=true}
+12-04 16:43:18.217  1641  2271 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-04 16:43:18.217  1641  2271 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-04 16:43:18.217  1641  2271 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-04 16:43:18.217  1641  2271 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-04 16:43:18.217  1641  2271 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+--
+12-04 16:43:25.346  7135  7135 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-04 16:43:25.350  7135  7135 I AndroidRuntime: Using default boot image
+12-04 16:43:25.350  7135  7135 I AndroidRuntime: Leaving lock profiling enabled
+12-04 16:43:25.352  7135  7135 I app_process: Core platform API reporting enabled, enforcing=false
+12-04 16:43:25.352  7135  7135 I app_process: Using CollectorTypeCC GC.
+12-04 16:43:25.418  7135  7135 D nativeloader: InitDefaultPublicLibraries for_preload=1: libandroid.so:libaaudio.so:libamidi.so:libbinder_ndk.so:libc.so:libcamera2ndk.so:libdl.so:libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libicu.so:libicui18n.so:libicuuc.so:libjnigraphics.so:liblog.so:libmediandk.so:libm.so:libnativehelper.so:libnativewindow.so:libOpenMAXAL.so:libOpenSLES.so:libRS.so:libstdc++.so:libsync.so:libvulkan.so:libwebviewchromium_plat_support.so:libz.so
+12-04 16:43:25.429  7135  7135 D app_process: Time zone APEX ICU file found: /apex/com.android.tzdata/etc/icu/icu_tzdata.dat
+12-04 16:43:25.430  7135  7135 D app_process: I18n APEX ICU file found: /apex/com.android.i18n/etc/icu/icudt72l.dat
+12-04 16:43:25.439  7135  7135 W app_process: Unexpected CPU variant for x86: x86_64.
+12-04 16:43:25.439  7135  7135 W app_process: Known variants: atom, sandybridge, silvermont, goldmont, goldmont-plus, tremont, kabylake, default
+12-04 16:43:25.441  7135  7135 W app_process: ClassLoaderContext shared library size mismatch. Expected=2, found=0 (PCL[]{PCL[/system/framework/android.test.base.jar*836642756]#PCL[/system/framework/android.test.mock.jar*3186112116]} | PCL[])
+12-04 16:43:25.442  7135  7135 W app_process: ClassLoaderContext classpath size mismatch. expected=0, found=1 (PCL[]{PCL[/system/framework/android.test.runner.jar*4168958247]{PCL[/system/framework/android.test.base.jar*836642756]#PCL[/system/framework/android.test.mock.jar*3186112116]}#PCL[/system/framework/android.test.base.jar*836642756]} | PCL[/system/framework/android.test.runner.jar*4168958247])
+12-04 16:43:25.467  7135  7135 W libc    : Access denied finding property "ro.product.name_for_attestation"
+12-04 16:43:25.467  7135  7135 W libc    : Access denied finding property "ro.product.brand_for_attestation"
+12-04 16:43:25.467  7135  7135 W libc    : Access denied finding property "ro.product.model_for_attestation"
+12-04 16:43:25.470  7135  7135 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-04 16:43:25.465  7135  7135 W main    : type=1400 audit(0.0:56): avc:  denied  { read } for  name="u:object_r:build_attestation_prop:s0" dev="tmpfs" ino=86 scontext=u:r:shell:s0 tcontext=u:object_r:build_attestation_prop:s0 tclass=file permissive=0
+12-04 16:43:25.476  7135  7135 D UiAutomationConnection: Created on user UserHandle{0}
+12-04 16:43:25.477  7135  7135 I UiAutomation: Initialized for user 0 on display 0
+12-04 16:43:25.477  7135  7135 W UiAutomation: Created with deprecatead constructor, assumes DEFAULT_DISPLAY
+12-04 16:43:25.479   524   988 D AccessibilityManagerService: changeCurrentUserForTestAutomationIfNeededLocked(0): ignoring because device doesn't support visible background users
+12-04 16:43:25.480   524   988 I UiAutomationManager: Registering UiTestAutomationService (id=com.android.server.accessibility/UiAutomation) when called by user 0
+12-04 16:43:25.465  7135  7135 W main    : type=1400 audit(0.0:57): avc:  denied  { read } for  name="u:object_r:build_attestation_prop:s0" dev="tmpfs" ino=86 scontext=u:r:shell:s0 tcontext=u:object_r:build_attestation_prop:s0 tclass=file permissive=0
+12-04 16:43:25.484   524   988 W WindowMagnificationMgr: requestConnection duplicated request: connect=false, mConnectionState=DISCONNECTED
+12-04 16:43:25.488  7135  7149 V UiAutomation: Init UiAutomation@5490f0c[id=4, displayId=0, flags=0]
+12-04 16:43:25.492   524   524 D BatterySaverPolicy: accessibility changed to true, updating policy.
+12-04 16:43:25.465  7135  7135 W main    : type=1400 audit(0.0:58): avc:  denied  { read } for  name="u:object_r:build_attestation_prop:s0" dev="tmpfs" ino=86 scontext=u:r:shell:s0 tcontext=u:object_r:build_attestation_prop:s0 tclass=file permissive=0
+12-04 16:43:25.494  1609  3413 I AiAiEcho: Settings changed for uri: content://settings/secure/accessibility_enabled
+12-04 16:43:25.496  1609  1865 I AiAiEcho: Predicting[0]: 
+12-04 16:43:25.496  1609  1865 I AiAiEcho: EchoTargets: 
+12-04 16:43:25.496  1609  1865 I AiAiEcho: Filtered by AiAi flag check: 
+12-04 16:43:25.496  1609  1865 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-04 16:43:25.498  1609  1865 I AiAiEcho: Predicting[0]: 
+12-04 16:43:25.498  1609  1865 I AiAiEcho: EchoTargets: 
+12-04 16:43:25.498  1609  1865 I AiAiEcho: Filtered by AiAi flag check: 
+12-04 16:43:25.498  1609  1865 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-04 16:43:25.499  1609  1865 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0 (types=[])
+12-04 16:43:25.500  1609  1865 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0 (types=[])
+12-04 16:43:25.500   524   921 W WindowMagnificationMgr: requestConnection duplicated request: connect=false, mConnectionState=DISCONNECTED
+12-04 16:43:25.502  1740  2291 I A       : NGA disabled since it's running Panthera and at least one a11y feature is on.
+12-04 16:43:25.502  1740  2291 I A       : Nga state changed to NgaStateDetails{state=DISABLED, isSpecialExperience=false}
+--
+12-04 16:43:26.576  7135  7135 D AndroidRuntime: Shutting down VM
+12-04 16:43:26.577  1641  2270 I NgaEntryPointEventSendr: setupConnection
+12-04 16:43:26.578  1641  2271 I A       : on opa visibility changed false
+12-04 16:43:26.581  1641  2271 I A       : Successfully initialized all components
+12-04 16:43:26.584  1740  1740 I A       : Creating pss binder().
+12-04 16:43:26.591  1641  2270 I NgaEntryPointEventSendr: State changed: Disconnected => Connecting
+12-04 16:43:26.594  1641  2271 I NgaEntryPointEventSendr: onServiceConnected
+12-04 16:43:26.594  1740  3351 I A       : Calling beginBinderSession().
+12-04 16:43:26.594  1740  3351 I A       : beginBinderSession(): calling binder
+12-04 16:43:26.595  1641  2271 I NgaEntryPointEventSendr: State changed: Connecting => Ready
+12-04 16:43:26.600   524   906 W ActivityManager: Unable to start service Intent { cmp=com.google.android.apps.tachyon/.clientapi.ClientApiService } U=0: not found
+12-04 16:43:26.603  2509  2755 D EGL_emulation: app_time_stats: avg=511.35ms min=491.20ms max=531.50ms count=2
+12-04 16:43:26.609  1641  2271 I NgaEntryPointEventSendr: State changed: Ready => Disconnected (onOpaDisconnected)
+12-04 16:43:26.610  1740  3375 I PBSessionCacheImpl: Deleted sessionId[7654397331755249] from persistence.
+12-04 16:43:26.611  1740  2469 W A       : UiCallbackStub-onGenericEvent[ServiceEvent = 60] task was not run. Callback from Service received after client was disposed.
+12-04 16:43:26.612  1740  2469 W SearchServiceCore: Abort, client detached.
+12-04 16:43:26.982  5926  5926 I Wear_Controller: Wearable module requires a companion app to be installed.
+12-04 16:43:26.982  5926  5926 I WearableService: onCreate: Wearable Services not starting. Wear is not available on this device.
+12-04 16:43:26.985  5926  6430 W WearableService: onGetService: Wear is not available on this device.
+12-04 16:43:27.450  1118  1118 D TaplEvents: TIS / TouchInteractionService.onInputEvent: MotionEvent { action=ACTION_DOWN, actionButton=0, id[0]=0, x[0]=292.0, y[0]=56.0, toolType[0]=TOOL_TYPE_FINGER, buttonState=0, classification=NONE, metaState=0, flags=0x0, edgeFlags=0x0, pointerCount=1, historySize=0, eventTime=216252, downTime=216252, deviceId=-1, source=0x1002, displayId=0, eventId=-974425471 }
+12-04 16:43:27.454  1118  1118 D TaplEvents: TIS / TouchInteractionService.onInputEvent: MotionEvent { action=ACTION_UP, actionButton=0, id[0]=0, x[0]=292.0, y[0]=56.0, toolType[0]=TOOL_TYPE_FINGER, buttonState=0, classification=NONE, metaState=0, flags=0x0, edgeFlags=0x0, pointerCount=1, historySize=0, eventTime=216252, downTime=216252, deviceId=-1, source=0x1002, displayId=0, eventId=-722540821 }
+12-04 16:43:27.483  5926  6430 W WearableService: onGetService: Wear is not available on this device.
+12-04 16:43:27.485  2509  2509 W WindowOnBackDispatcher: OnBackInvokedCallback is not enabled for the application.
+12-04 16:43:27.485  2509  2509 W WindowOnBackDispatcher: Set 'android:enableOnBackInvokedCallback="true"' in the application manifest.
+12-04 16:43:27.495  2509  2509 W WindowOnBackDispatcher: OnBackInvokedCallback is not enabled for the application.
+12-04 16:43:27.495  2509  2509 W WindowOnBackDispatcher: Set 'android:enableOnBackInvokedCallback="true"' in the application manifest.
+--
+12-04 16:43:35.967  7181  7181 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-04 16:43:35.972  7181  7181 I AndroidRuntime: Using default boot image
+12-04 16:43:35.972  7181  7181 I AndroidRuntime: Leaving lock profiling enabled
+12-04 16:43:35.974  7181  7181 I app_process: Core platform API reporting enabled, enforcing=false
+12-04 16:43:35.974  7181  7181 I app_process: Using CollectorTypeCC GC.
+12-04 16:43:36.032  7181  7181 D nativeloader: InitDefaultPublicLibraries for_preload=1: libandroid.so:libaaudio.so:libamidi.so:libbinder_ndk.so:libc.so:libcamera2ndk.so:libdl.so:libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libicu.so:libicui18n.so:libicuuc.so:libjnigraphics.so:liblog.so:libmediandk.so:libm.so:libnativehelper.so:libnativewindow.so:libOpenMAXAL.so:libOpenSLES.so:libRS.so:libstdc++.so:libsync.so:libvulkan.so:libwebviewchromium_plat_support.so:libz.so
+12-04 16:43:36.049  7181  7181 D app_process: Time zone APEX ICU file found: /apex/com.android.tzdata/etc/icu/icu_tzdata.dat
+12-04 16:43:36.049  7181  7181 D app_process: I18n APEX ICU file found: /apex/com.android.i18n/etc/icu/icudt72l.dat
+12-04 16:43:36.056  7181  7181 W app_process: Unexpected CPU variant for x86: x86_64.
+12-04 16:43:36.056  7181  7181 W app_process: Known variants: atom, sandybridge, silvermont, goldmont, goldmont-plus, tremont, kabylake, default
+12-04 16:43:36.058  7181  7181 W app_process: ClassLoaderContext shared library size mismatch. Expected=2, found=0 (PCL[]{PCL[/system/framework/android.test.base.jar*836642756]#PCL[/system/framework/android.test.mock.jar*3186112116]} | PCL[])
+12-04 16:43:36.059  7181  7181 W app_process: ClassLoaderContext classpath size mismatch. expected=0, found=1 (PCL[]{PCL[/system/framework/android.test.runner.jar*4168958247]{PCL[/system/framework/android.test.base.jar*836642756]#PCL[/system/framework/android.test.mock.jar*3186112116]}#PCL[/system/framework/android.test.base.jar*836642756]} | PCL[/system/framework/android.test.runner.jar*4168958247])
+12-04 16:43:36.063  5926  5926 I Wear_Controller: Wearable module requires a companion app to be installed.
+12-04 16:43:36.063  5926  5926 I WearableService: onCreate: Wearable Services not starting. Wear is not available on this device.
+12-04 16:43:36.068  5926  6347 W WearableService: onGetService: Wear is not available on this device.
+12-04 16:43:36.084  7181  7181 W libc    : Access denied finding property "ro.product.name_for_attestation"
+12-04 16:43:36.084  7181  7181 W libc    : Access denied finding property "ro.product.brand_for_attestation"
+12-04 16:43:36.084  7181  7181 W libc    : Access denied finding property "ro.product.model_for_attestation"
+12-04 16:43:36.085  7181  7181 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-04 16:43:36.081  7181  7181 W main    : type=1400 audit(0.0:59): avc:  denied  { read } for  name="u:object_r:build_attestation_prop:s0" dev="tmpfs" ino=86 scontext=u:r:shell:s0 tcontext=u:object_r:build_attestation_prop:s0 tclass=file permissive=0
+12-04 16:43:36.089  7181  7181 D UiAutomationConnection: Created on user UserHandle{0}
+12-04 16:43:36.089  7181  7181 I UiAutomation: Initialized for user 0 on display 0
+12-04 16:43:36.089  7181  7181 W UiAutomation: Created with deprecatead constructor, assumes DEFAULT_DISPLAY
+12-04 16:43:36.081  7181  7181 W main    : type=1400 audit(0.0:60): avc:  denied  { read } for  name="u:object_r:build_attestation_prop:s0" dev="tmpfs" ino=86 scontext=u:r:shell:s0 tcontext=u:object_r:build_attestation_prop:s0 tclass=file permissive=0
+12-04 16:43:36.091   524   906 D AccessibilityManagerService: changeCurrentUserForTestAutomationIfNeededLocked(0): ignoring because device doesn't support visible background users
+12-04 16:43:36.091   524   906 I UiAutomationManager: Registering UiTestAutomationService (id=com.android.server.accessibility/UiAutomation) when called by user 0
+12-04 16:43:36.081  7181  7181 W main    : type=1400 audit(0.0:61): avc:  denied  { read } for  name="u:object_r:build_attestation_prop:s0" dev="tmpfs" ino=86 scontext=u:r:shell:s0 tcontext=u:object_r:build_attestation_prop:s0 tclass=file permissive=0
+12-04 16:43:36.095   524   906 W WindowMagnificationMgr: requestConnection duplicated request: connect=false, mConnectionState=DISCONNECTED
+12-04 16:43:36.097   524   524 D BatterySaverPolicy: accessibility changed to true, updating policy.
+12-04 16:43:36.099   524  2076 W WindowMagnificationMgr: requestConnection duplicated request: connect=false, mConnectionState=DISCONNECTED
+12-04 16:43:36.099  7181  7195 V UiAutomation: Init UiAutomation@6e29f67[id=5, displayId=0, flags=0]
+12-04 16:43:36.100  1740  2295 I A       : NGA disabled since it's running Panthera and at least one a11y feature is on.
+12-04 16:43:36.100  1740  2295 I A       : Nga state changed to NgaStateDetails{state=DISABLED, isSpecialExperience=false}
+12-04 16:43:36.101  1609  1649 I AiAiEcho: Settings changed for uri: content://settings/secure/accessibility_enabled
+12-04 16:43:36.106  1609  1865 I AiAiEcho: Predicting[0]: 
+12-04 16:43:36.106  1609  1865 I AiAiEcho: EchoTargets: 
+12-04 16:43:36.106  1609  1865 I AiAiEcho: Filtered by AiAi flag check: 
+12-04 16:43:36.106  1609  1865 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-04 16:43:36.110  1641  2270 I A       : Unsubscribed to apa or classic variant change.
+12-04 16:43:36.113  1609  1865 I AiAiEcho: Predicting[0]: 
+12-04 16:43:36.113  1609  1865 I AiAiEcho: EchoTargets: 
+12-04 16:43:36.113  1609  1865 I AiAiEcho: Filtered by AiAi flag check: 
+12-04 16:43:36.113  1609  1865 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-04 16:43:36.113  1641  6444 I A       : APA or Classic session decision: SessionDecision(sessionVariance=CLASSIC, platformVariance=CLASSIC, justification=CURRENT_PLATFORM_VARIANCE).
+--
+12-04 16:43:37.185  7181  7181 D AndroidRuntime: Shutting down VM
+12-04 16:43:37.191  1641  2271 I A       : Recognizer choice: (recognizer_type: 1, recognizer_mode: 1, choice_reason: 4)
+12-04 16:43:37.193  1641  2271 I A       : onActiveStateChangeEvent: IDLE => IDLE
+12-04 16:43:37.193  1641  2271 I A       : #onActiveStateChangeEvent, newState: IDLE, previousState: IDLE.
+12-04 16:43:37.194  1641  2271 I A       : on opa visibility changed false
+12-04 16:43:37.195  1641  2271 I A       : on opa visibility changed false
+12-04 16:43:37.195  1641  2271 I A       : stopListening(NGA_PAUSED_UNKNOWN_REASON, NGA_CREATE), idleOverride=NOT_LISTENING
+12-04 16:43:37.196  1641  2270 I A       : Initialize
+12-04 16:43:37.197  1641  2270 I NgaEntryPointEventSendr: setupConnection
+12-04 16:43:37.200   524   540 W ProcessStats: Tracking association SourceState{1528e1e com.google.android.googlequicksearchbox:search/10132 BFgs #13789} whose proc state 4 is better than process ProcessState{3654f58 com.google.android.gms/10131 pkg=com.google.android.gms} proc state 8 (29 skipped)
+12-04 16:43:37.202  1740  1740 I A       : Creating pss binder().
+12-04 16:43:37.204  1641  2271 I A       : Successfully initialized all components
+12-04 16:43:37.207  1641  2270 I NgaEntryPointEventSendr: State changed: Disconnected => Connecting
+12-04 16:43:37.207  1641  2270 I NgaEntryPointEventSendr: onServiceConnected
+12-04 16:43:37.207  1740  3792 I A       : Calling beginBinderSession().
+12-04 16:43:37.208  1740  3792 I A       : beginBinderSession(): calling binder
+12-04 16:43:37.209  1641  2270 I NgaEntryPointEventSendr: State changed: Connecting => Ready
+12-04 16:43:37.214   524   540 W ActivityManager: Unable to start service Intent { cmp=com.google.android.apps.tachyon/.clientapi.ClientApiService } U=0: not found
+12-04 16:43:37.224  1740  2469 W A       : UiCallbackStub-onGenericEvent[ServiceEvent = 241] task was not run. Callback from Service received after client was disposed.
+12-04 16:43:37.224  1641  2271 I NgaEntryPointEventSendr: State changed: Ready => Disconnected (onOpaDisconnected)
+12-04 16:43:37.224  1740  2469 W A       : UiCallbackStub-onGenericEvent[ServiceEvent = 241] task was not run. Callback from Service received after client was disposed.
+12-04 16:43:37.225  1740  3375 I PBSessionCacheImpl: Deleted sessionId[7654397331755252] from persistence.
+12-04 16:43:37.226  1740  2469 W A       : UiCallbackStub-onGenericEvent[ServiceEvent = 60] task was not run. Callback from Service received after client was disposed.
+12-04 16:43:37.228  1740  2469 W SearchServiceCore: Abort, client detached.
+12-04 16:43:37.559  5926  5926 I Wear_Controller: Wearable module requires a companion app to be installed.
+12-04 16:43:37.559  5926  5926 I WearableService: onCreate: Wearable Services not starting. Wear is not available on this device.
+--
+12-04 16:43:48.331  7241  7241 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-04 16:43:48.335  7241  7241 I AndroidRuntime: Using default boot image
+12-04 16:43:48.335  7241  7241 I AndroidRuntime: Leaving lock profiling enabled
+12-04 16:43:48.337  7241  7241 I app_process: Core platform API reporting enabled, enforcing=false
+12-04 16:43:48.338  7241  7241 I app_process: Using CollectorTypeCC GC.
+12-04 16:43:48.392  7241  7241 D nativeloader: InitDefaultPublicLibraries for_preload=1: libandroid.so:libaaudio.so:libamidi.so:libbinder_ndk.so:libc.so:libcamera2ndk.so:libdl.so:libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libicu.so:libicui18n.so:libicuuc.so:libjnigraphics.so:liblog.so:libmediandk.so:libm.so:libnativehelper.so:libnativewindow.so:libOpenMAXAL.so:libOpenSLES.so:libRS.so:libstdc++.so:libsync.so:libvulkan.so:libwebviewchromium_plat_support.so:libz.so
+12-04 16:43:48.401  7241  7241 D app_process: Time zone APEX ICU file found: /apex/com.android.tzdata/etc/icu/icu_tzdata.dat
+12-04 16:43:48.401  7241  7241 D app_process: I18n APEX ICU file found: /apex/com.android.i18n/etc/icu/icudt72l.dat
+12-04 16:43:48.407  7241  7241 W app_process: Unexpected CPU variant for x86: x86_64.
+12-04 16:43:48.407  7241  7241 W app_process: Known variants: atom, sandybridge, silvermont, goldmont, goldmont-plus, tremont, kabylake, default
+12-04 16:43:48.410  7241  7241 W app_process: ClassLoaderContext shared library size mismatch. Expected=2, found=0 (PCL[]{PCL[/system/framework/android.test.base.jar*836642756]#PCL[/system/framework/android.test.mock.jar*3186112116]} | PCL[])
+12-04 16:43:48.411  7241  7241 W app_process: ClassLoaderContext classpath size mismatch. expected=0, found=1 (PCL[]{PCL[/system/framework/android.test.runner.jar*4168958247]{PCL[/system/framework/android.test.base.jar*836642756]#PCL[/system/framework/android.test.mock.jar*3186112116]}#PCL[/system/framework/android.test.base.jar*836642756]} | PCL[/system/framework/android.test.runner.jar*4168958247])
+12-04 16:43:48.426  7241  7241 W libc    : Access denied finding property "ro.product.name_for_attestation"
+12-04 16:43:48.430  7241  7241 W libc    : Access denied finding property "ro.product.brand_for_attestation"
+12-04 16:43:48.430  7241  7241 W libc    : Access denied finding property "ro.product.model_for_attestation"
+12-04 16:43:48.425  7241  7241 W main    : type=1400 audit(0.0:64): avc:  denied  { read } for  name="u:object_r:build_attestation_prop:s0" dev="tmpfs" ino=86 scontext=u:r:shell:s0 tcontext=u:object_r:build_attestation_prop:s0 tclass=file permissive=0
+12-04 16:43:48.432  7241  7241 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-04 16:43:48.429  7241  7241 W main    : type=1400 audit(0.0:65): avc:  denied  { read } for  name="u:object_r:build_attestation_prop:s0" dev="tmpfs" ino=86 scontext=u:r:shell:s0 tcontext=u:object_r:build_attestation_prop:s0 tclass=file permissive=0
+12-04 16:43:48.436  7241  7241 D UiAutomationConnection: Created on user UserHandle{0}
+12-04 16:43:48.436  7241  7241 I UiAutomation: Initialized for user 0 on display 0
+12-04 16:43:48.436  7241  7241 W UiAutomation: Created with deprecatead constructor, assumes DEFAULT_DISPLAY
+12-04 16:43:48.439   524  2081 D AccessibilityManagerService: changeCurrentUserForTestAutomationIfNeededLocked(0): ignoring because device doesn't support visible background users
+12-04 16:43:48.439   524  2081 I UiAutomationManager: Registering UiTestAutomationService (id=com.android.server.accessibility/UiAutomation) when called by user 0
+12-04 16:43:48.429  7241  7241 W main    : type=1400 audit(0.0:66): avc:  denied  { read } for  name="u:object_r:build_attestation_prop:s0" dev="tmpfs" ino=86 scontext=u:r:shell:s0 tcontext=u:object_r:build_attestation_prop:s0 tclass=file permissive=0
+12-04 16:43:48.442   524  2081 W WindowMagnificationMgr: requestConnection duplicated request: connect=false, mConnectionState=DISCONNECTED
+12-04 16:43:48.443  7241  7255 V UiAutomation: Init UiAutomation@d453498[id=6, displayId=0, flags=0]
+12-04 16:43:48.444  1609  1649 I AiAiEcho: Settings changed for uri: content://settings/secure/accessibility_enabled
+12-04 16:43:48.445   524  2051 W WindowMagnificationMgr: requestConnection duplicated request: connect=false, mConnectionState=DISCONNECTED
+12-04 16:43:48.446  1609  1865 I AiAiEcho: Predicting[0]: 
+12-04 16:43:48.446  1609  1865 I AiAiEcho: EchoTargets: 
+12-04 16:43:48.446  1609  1865 I AiAiEcho: Filtered by AiAi flag check: 
+12-04 16:43:48.446  1609  1865 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-04 16:43:48.447  1609  1865 I AiAiEcho: Predicting[0]: 
+12-04 16:43:48.447  1609  1865 I AiAiEcho: EchoTargets: 
+12-04 16:43:48.447  1609  1865 I AiAiEcho: Filtered by AiAi flag check: 
+12-04 16:43:48.447  1609  1865 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-04 16:43:48.448  1740  2289 I A       : NGA disabled since it's running Panthera and at least one a11y feature is on.
+12-04 16:43:48.448  1740  2289 I A       : Nga state changed to NgaStateDetails{state=DISABLED, isSpecialExperience=false}
+12-04 16:43:48.449  1609  1865 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0 (types=[])
+12-04 16:43:48.450  1609  1865 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface lockscreen with targets# 0 (types=[])
+12-04 16:43:48.454  1641  2271 I A       : Unsubscribed to apa or classic variant change.
+12-04 16:43:48.457  1609  3413 I AiAiEcho: Settings changed for uri: content://settings/secure/accessibility_enabled
+--
+12-04 16:43:49.474  7241  7241 D AndroidRuntime: Shutting down VM
+12-04 16:43:49.474  1609  1865 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata: 
+12-04 16:43:49.477  1641  1709 I A       : Initializing all components
+12-04 16:43:49.477  1641  1709 I A       : APA or Classic session decision: SessionDecision(sessionVariance=CLASSIC, platformVariance=CLASSIC, justification=CURRENT_PLATFORM_VARIANCE).
+12-04 16:43:49.478  1641  2271 I A       : onIsEnabledChanged, isEnabled: false
+12-04 16:43:49.478  1641  2271 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-04 16:43:49.478  1641  2271 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-04 16:43:49.478  1641  2271 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-04 16:43:49.478  1641  2271 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-04 16:43:49.478  1641  2271 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-04 16:43:49.478  1641  2271 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-04 16:43:49.478  1641  2271 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-04 16:43:49.478  1641  2271 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-04 16:43:49.478  1641  2271 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-04 16:43:49.478  1641  2271 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-04 16:43:49.478  1641  2271 I A       : onOpaVisibilityChanged: false
+12-04 16:43:49.478  1641  2271 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-04 16:43:49.478  1641  2271 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-04 16:43:49.478  1641  2271 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-04 16:43:49.478  1641  2271 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-04 16:43:49.478  1641  2271 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-04 16:43:49.478  1641  2271 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-04 16:43:49.478  1641  2271 I A       : Setting session to type: NO_SESSION
+12-04 16:43:49.478  1641  2271 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-04 16:43:49.478  1641  2271 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-04 16:43:49.479  1641  2271 W A       : Disposing empty manager. Did you forgot to subscribe observables?
