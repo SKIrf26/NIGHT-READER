@@ -104,6 +104,9 @@ fun SettingsScreen(nav: NavController) {
             Text("${books.size} books · ${books.count { it.finished }} finished · listened ${formatMs(totalListened)} in total")
             Toggle("Keep screen on while reading", s.keepScreenOn) { v -> set { it.copy(keepScreenOn = v) } }
 
+            Section("Auto-import")
+            AutoImportSettings()
+
             Section("Dropbox")
             Text("Add books from Dropbox (Library → Add → From Dropbox). Books added that way remember where you left off " +
                 "across all your phones.", style = MaterialTheme.typography.bodySmall)

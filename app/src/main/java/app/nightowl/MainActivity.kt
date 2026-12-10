@@ -77,6 +77,7 @@ class MainActivity : AppCompatActivity() {
     override fun onStart() {
         super.onStart()
         app.nightowl.dropbox.DropboxSync.syncSoon()
+        app.nightowl.importer.AutoImport.runIfEnabled()
     }
 
     override fun onStop() {

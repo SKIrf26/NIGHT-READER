@@ -47,6 +47,12 @@ data class Settings(
     val librarySort: String = "recent",
     val libraryGrid: Boolean = true,
     val dropboxSync: Boolean = true,
+    // Auto-import
+    val autoImport: Boolean = false,
+    val autoFolders: List<String> = emptyList(),   // folder (tree) uris on the phone
+    val autoDropbox: Boolean = false,
+    val autoDropboxPath: String = "/Night Reader/Inbox",
+    val autoDropboxStream: Boolean = true,
 )
 
 object Prefs {
@@ -84,6 +90,8 @@ object Prefs {
         put("lineHeight", s.lineHeight.toDouble()); put("margin", s.margin); put("justify", s.justify)
         put("screenOn", s.keepScreenOn); put("follow", s.followTts); put("volKeys", s.volumeKeysTurnPages)
         put("sort", s.librarySort); put("grid", s.libraryGrid); put("dbxSync", s.dropboxSync)
+        put("auto", s.autoImport); put("autoFolders", JSONArray(s.autoFolders)); put("autoDbx", s.autoDropbox)
+        put("autoDbxPath", s.autoDropboxPath); put("autoDbxStream", s.autoDropboxStream)
     }
 
     private fun decode(o: JSONObject): Settings {
@@ -124,6 +132,11 @@ object Prefs {
             librarySort = o.optString("sort", d.librarySort),
             libraryGrid = o.optBoolean("grid", d.libraryGrid),
             dropboxSync = o.optBoolean("dbxSync", d.dropboxSync),
+            autoImport = o.optBoolean("auto", d.autoImport),
+            autoFolders = (o.optJSONArray("autoFolders") ?: JSONArray()).let { a -> List(a.length()) { a.getString(it) } },
+            autoDropbox = o.optBoolean("autoDbx", d.autoDropbox),
+            autoDropboxPath = o.optString("autoDbxPath", d.autoDropboxPath),
+            autoDropboxStream = o.optBoolean("autoDbxStream", d.autoDropboxStream),
         )
     }
 }

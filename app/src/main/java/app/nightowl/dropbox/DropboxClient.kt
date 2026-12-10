@@ -144,6 +144,34 @@ object DropboxClient {
         out
     }
 
+    /** Every file and folder under [path], at any depth. Empty if the folder doesn't exist. */
+    suspend fun listRecursive(path: String): List<DbxEntry> = withContext(Dispatchers.IO) {
+        val out = ArrayList<DbxEntry>()
+        var res = try {
+            JSONObject(rpc("files/list_folder", JSONObject().put("path", path).put("recursive", true).put("limit", 2000)))
+        } catch (e: DropboxException) {
+            if (e.code == 409) return@withContext out else throw e
+        }
+        while (true) {
+            val arr = res.optJSONArray("entries") ?: JSONArray()
+            for (i in 0 until arr.length()) {
+                val e = arr.getJSONObject(i)
+                val tag = e.optString(".tag")
+                if (tag != "file" && tag != "folder") continue
+                out.add(DbxEntry(e.optString("name"), e.optString("path_display"), e.optString("id"), tag == "folder", e.optLong("size")))
+            }
+            if (!res.optBoolean("has_more")) break
+            res = JSONObject(rpc("files/list_folder/continue", JSONObject().put("cursor", res.getString("cursor"))))
+        }
+        out
+    }
+
+    /** Creates a folder (does nothing if it's already there). */
+    suspend fun createFolder(path: String) = withContext(Dispatchers.IO) {
+        try { rpc("files/create_folder_v2", JSONObject().put("path", path).put("autorename", false)) }
+        catch (e: DropboxException) { if (e.code != 409) throw e }
+    }
+
     /** Downloads a file. [onProgress] gets bytes written so far. */
     suspend fun download(pathOrId: String, dest: File, onProgress: (Long) -> Unit = {}) = withContext(Dispatchers.IO) {
         val c = content("files/download", JSONObject().put("path", pathOrId))
