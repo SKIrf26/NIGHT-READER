@@ -12,6 +12,7 @@ extra["ksFile"] = cfg("NIGHTOWL_KEYSTORE")
 extra["ksPass"] = cfg("NIGHTOWL_KEYSTORE_PASSWORD")
 extra["ksAlias"] = cfg("NIGHTOWL_KEY_ALIAS")
 extra["ksKeyPass"] = cfg("NIGHTOWL_KEY_PASSWORD")
-extra["dropboxKey"] = cfg("NIGHTOWL_DROPBOX_APP_KEY") ?: ""
+// Dropbox app key (public: sign-in uses PKCE, no secret). A repo secret can override it.
+extra["dropboxKey"] = cfg("NIGHTOWL_DROPBOX_APP_KEY")?.takeIf { it.isNotBlank() } ?: "jzzg5r18hhtxj8v"
 extra["baseVersionCode"] = (System.getenv("NIGHTOWL_BUILD_NUMBER") ?: "1").toInt()
 extra["appVersionName"] = "1.0." + (System.getenv("NIGHTOWL_BUILD_NUMBER") ?: "0")
