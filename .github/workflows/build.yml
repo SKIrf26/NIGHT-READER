@@ -15,6 +15,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       NIGHTOWL_BUILD_NUMBER: ${{ github.run_number }}
+      NIGHTOWL_DROPBOX_APP_KEY: ${{ secrets.NIGHTOWL_DROPBOX_APP_KEY }}
     steps:
       - uses: actions/checkout@v4
 

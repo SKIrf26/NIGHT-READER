@@ -1,0 +1,170 @@
+package app.nightowl.dropbox
+
+import android.content.Context
+import android.net.Uri
+import app.nightowl.core.data.Library
+import app.nightowl.core.data.Prefs
+import app.nightowl.core.model.Book
+import app.nightowl.core.model.Position
+import app.nightowl.core.playback.PlaybackHub
+import app.nightowl.importer.Formats
+import app.nightowl.importer.ImportResult
+import app.nightowl.importer.Importer
+import app.nightowl.importer.TextUtil
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.io.File
+
+/**
+ * Imports books from Dropbox and keeps reading positions in sync between devices
+ * through one small file in the user's Dropbox: /Night Reader/progress.json.
+ */
+object DropboxSync {
+    private const val PROGRESS_FILE = "/Night Reader/progress.json"
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val lock = Mutex()
+    private lateinit var app: Context
+
+    private val _status = MutableStateFlow<String?>(null)
+    /** Import / download progress text for the UI. */
+    val status: StateFlow<String?> = _status
+    private val _lastSync = MutableStateFlow(0L)
+    val lastSync: StateFlow<Long> = _lastSync
+
+    private val enabled get() = DropboxClient.configured && DropboxClient.connected && Prefs.current.dropboxSync
+
+    @OptIn(FlowPreview::class)
+    fun init(context: Context) {
+        app = context.applicationContext
+        DropboxClient.init(app)
+        // Push whenever a Dropbox book's position changes (after things settle for a few seconds)
+        scope.launch {
+            Library.books
+                .map { list -> list.filter { it.cloudKey != null }.associate { it.cloudKey to it.positionAt } }
+                .distinctUntilChanged()
+                .debounce(8_000)
+                .collect { if (enabled) runCatching { sync() } }
+        }
+    }
+
+    /** Called when the app opens or comes back to the front. */
+    fun syncSoon() { if (enabled) scope.launch { runCatching { sync() } } }
+
+    /** Pulls positions saved by your other devices, and saves this device's newer ones. */
+    suspend fun sync(): Int = lock.withLock {
+        if (!enabled) return 0
+        val remote = runCatching { DropboxClient.readText(PROGRESS_FILE)?.let { JSONObject(it) } }.getOrNull() ?: JSONObject()
+        var applied = 0
+        var changed = false
+        val nowPlayingId = PlaybackHub.currentBookId
+        val playing = PlaybackHub.now.value.isPlaying
+        for (b in Library.books.value.filter { it.cloudKey != null }) {
+            val key = b.cloudKey!!
+            val r = remote.optJSONObject(key)
+            val rAt = r?.optLong("at") ?: 0L
+            when {
+                r != null && rAt > b.positionAt + 2_000 -> {
+                    // Another device is further along (more recent): take its position
+                    if (b.id == nowPlayingId && playing) continue
+                    val pos = Position.fromJson(r.optJSONObject("pos"))
+                    Library.update(b.id, keepTimestamp = true) {
+                        it.copy(position = pos, positionAt = rAt, progress = r.optDouble("progress", it.progress.toDouble()).toFloat(),
+                            finished = it.finished || r.optBoolean("finished"))
+                    }
+                    if (b.id == nowPlayingId) withContext(Dispatchers.Main) { PlaybackHub.open(b.id, pos) }
+                    applied++
+                }
+                b.positionAt > rAt + 2_000 -> {
+                    remote.put(key, JSONObject()
+                        .put("at", b.positionAt).put("pos", b.position.toJson()).put("progress", b.progress.toDouble())
+                        .put("finished", b.finished).put("title", b.title).put("device", android.os.Build.MODEL))
+                    changed = true
+                }
+            }
+        }
+        if (changed) DropboxClient.writeText(PROGRESS_FILE, remote.toString(1))
+        _lastSync.value = System.currentTimeMillis()
+        applied
+    }
+
+    // ------------------------------------------------------------------ importing
+
+    /** Downloads one ebook, comic or audio file and adds it to the library. */
+    suspend fun importFile(entry: DbxEntry): ImportResult = withContext(Dispatchers.IO) {
+        val ext = entry.name.substringAfterLast('.', "").lowercase()
+        val isAudio = ext in Formats.audio
+        // Audio stays in app storage (it's played from there); other files only until imported
+        val dir = if (isAudio) File(app.filesDir, "dropbox/${safe(entry.id)}") else File(app.cacheDir, "dropbox")
+        val dest = File(dir, entry.name)
+        try {
+            DropboxClient.download(entry.id, dest) { done -> _status.value = "Downloading ${entry.name} · ${mb(done)} of ${mb(entry.size)}" }
+            _status.value = "Adding ${entry.name}…"
+            val r = Importer.importUris(app, listOf(Uri.fromFile(dest)))
+            r.added.forEach { link(it, "dropbox:${entry.id}") }
+            if (!isAudio || r.added.isEmpty()) dest.delete()
+            r
+        } finally {
+            _status.value = null
+        }
+    }
+
+    /** Downloads every audio file in a folder and makes one audiobook, played in name order. */
+    suspend fun importAudioFolder(folder: DbxEntry, files: List<DbxEntry>): ImportResult = withContext(Dispatchers.IO) {
+        val audio = files.filter { !it.folder && it.name.substringAfterLast('.', "").lowercase() in Formats.audio }
+            .sortedWith { a, b -> TextUtil.naturalCompare(a.name, b.name) }
+        if (audio.isEmpty()) return@withContext ImportResult(emptyList(), listOf("No audio files in ${folder.name}"))
+        val dir = File(app.filesDir, "dropbox/${safe(folder.id)}")
+        val total = audio.sumOf { it.size }
+        var before = 0L
+        try {
+            val local = audio.mapIndexed { i, f ->
+                val dest = File(dir, f.name)
+                if (!(dest.exists() && dest.length() == f.size)) {
+                    DropboxClient.download(f.id, dest) { done ->
+                        _status.value = "Downloading ${folder.name}: file ${i + 1} of ${audio.size} · ${mb(before + done)} of ${mb(total)}"
+                    }
+                }
+                before += f.size
+                Uri.fromFile(dest) to f.name
+            }
+            _status.value = "Adding ${folder.name}…"
+            val cover = files.firstOrNull { !it.folder && it.name.substringAfterLast('.', "").lowercase() in Formats.image &&
+                it.name.lowercase().let { n -> n.startsWith("cover") || n.startsWith("folder") || n.startsWith("front") } }
+                ?: files.firstOrNull { !it.folder && it.name.substringAfterLast('.', "").lowercase() in Formats.image }
+            val coverFile = cover?.let { c -> File(dir, c.name).also { DropboxClient.download(c.id, it) } }
+            val book = Importer.audioBook(app, local, folder.name, folderCover = coverFile?.let { Uri.fromFile(it) })
+            link(book, "dropbox:${folder.id}")
+            ImportResult(listOf(book), emptyList())
+        } finally {
+            _status.value = null
+        }
+    }
+
+    /** Remembers which Dropbox item a book came from, and picks up any saved position for it. */
+    private suspend fun link(book: Book, key: String) {
+        Library.update(book.id, keepTimestamp = true) { it.copy(cloudKey = key, positionAt = 0L) }
+        runCatching { sync() }
+    }
+
+    /** Frees the downloaded audio of a removed Dropbox book. */
+    fun cleanup(book: Book) {
+        val root = File(app.filesDir, "dropbox").absolutePath
+        book.tracks.mapNotNull { Uri.parse(it.uri).path?.let { p -> File(p).parentFile } }
+            .distinct().filter { it.absolutePath.startsWith(root) }.forEach { it.deleteRecursively() }
+    }
+
+    private fun safe(id: String) = id.filter { it.isLetterOrDigit() }.take(40)
+    private fun mb(bytes: Long) = if (bytes < 1_000_000) "${bytes / 1000} KB" else "%.1f MB".format(bytes / 1_000_000.0)
+}

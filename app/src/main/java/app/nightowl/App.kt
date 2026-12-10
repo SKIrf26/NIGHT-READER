@@ -13,5 +13,6 @@ class App : Application() {
         Prefs.init(this)
         PlaybackHub.init(this)
         WearSync.init(this)
+        app.nightowl.dropbox.DropboxSync.init(this)
     }
 }

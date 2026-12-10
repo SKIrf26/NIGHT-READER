@@ -10,6 +10,7 @@ val ksAlias = project.extra["ksAlias"] as String?
 val ksKeyPass = project.extra["ksKeyPass"] as String?
 val baseVersionCode = project.extra["baseVersionCode"] as Int
 val appVersionName = project.extra["appVersionName"] as String
+val dropboxKey = project.extra["dropboxKey"] as String
 
 android {
     namespace = "app.nightowl"
@@ -21,6 +22,7 @@ android {
         targetSdk = 36
         versionCode = baseVersionCode * 10
         versionName = appVersionName
+        buildConfigField("String", "DROPBOX_APP_KEY", "\"" + dropboxKey.filter { it.isLetterOrDigit() } + "\"")
     }
 
     signingConfigs {
@@ -45,7 +47,7 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    buildFeatures { compose = true }
+    buildFeatures { compose = true; buildConfig = true }
     packaging {
         resources { excludes += setOf("META-INF/DEPENDENCIES", "META-INF/LICENSE*", "META-INF/NOTICE*", "META-INF/*.kotlin_module") }
     }

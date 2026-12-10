@@ -45,6 +45,18 @@ class MainActivity : AppCompatActivity() {
     private fun handleIntent(intent: Intent?) {
         intent ?: return
         if (intent.getBooleanExtra("open_player", false)) { UiEvents.openNowPlaying.tryEmit(Unit); return }
+        intent.data?.takeIf { it.scheme == "nightreader-dropbox" }?.let { data ->
+            setIntent(Intent(this, MainActivity::class.java))
+            val code = data.getQueryParameter("code")
+            val err = data.getQueryParameter("error_description") ?: data.getQueryParameter("error")
+            lifecycleScope.launch {
+                if (code == null) { UiEvents.snackbar.tryEmit("Dropbox: ${err ?: "sign-in was cancelled"}"); return@launch }
+                runCatching { app.nightowl.dropbox.DropboxClient.finishLogin(code) }
+                    .onSuccess { UiEvents.snackbar.tryEmit("Dropbox connected"); UiEvents.openRoute.tryEmit("dropbox") }
+                    .onFailure { UiEvents.snackbar.tryEmit(it.message ?: "Dropbox sign-in failed") }
+            }
+            return
+        }
         val uris = ArrayList<Uri>()
         when (intent.action) {
             Intent.ACTION_VIEW -> intent.data?.let { uris.add(it) }
@@ -60,6 +72,16 @@ class MainActivity : AppCompatActivity() {
             UiEvents.report(r)
             r.added.singleOrNull()?.let { UiEvents.openBook.tryEmit(it.id) }
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        app.nightowl.dropbox.DropboxSync.syncSoon()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        app.nightowl.dropbox.DropboxSync.syncSoon()
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {

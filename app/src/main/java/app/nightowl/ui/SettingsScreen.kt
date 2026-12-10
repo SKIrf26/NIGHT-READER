@@ -104,6 +104,12 @@ fun SettingsScreen(nav: NavController) {
             Text("${books.size} books · ${books.count { it.finished }} finished · listened ${formatMs(totalListened)} in total")
             Toggle("Keep screen on while reading", s.keepScreenOn) { v -> set { it.copy(keepScreenOn = v) } }
 
+            Section("Dropbox")
+            Text("Add books from Dropbox (Library → Add → From Dropbox). Books added that way remember where you left off " +
+                "across all your phones.", style = MaterialTheme.typography.bodySmall)
+            Toggle("Sync reading position through Dropbox", s.dropboxSync) { v -> set { it.copy(dropboxSync = v) } }
+            DropboxSettingsSection()
+
             Section("Wear OS")
             Text("Your phone's playback appears automatically on a paired watch. Install Night Reader on the watch " +
                 "(from the Play Store on the watch) for a full remote with sleep timer, and to listen without your phone " +

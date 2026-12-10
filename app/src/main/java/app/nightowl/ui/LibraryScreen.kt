@@ -30,6 +30,7 @@ import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.CreateNewFolder
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.GridView
@@ -188,6 +189,8 @@ fun LibraryScreen(nav: NavController) {
                         onClick = { addMenu = false; pickFiles.launch(arrayOf("*/*")) })
                     DropdownMenuItem(text = { Text("A whole folder…") }, leadingIcon = { Icon(Icons.Default.CreateNewFolder, null) },
                         onClick = { addMenu = false; pickFolder.launch(null) })
+                    DropdownMenuItem(text = { Text("From Dropbox…") }, leadingIcon = { Icon(Icons.Default.Cloud, null) },
+                        onClick = { addMenu = false; nav.navigate("dropbox") })
                 }
             }
         },
@@ -258,6 +261,7 @@ fun LibraryScreen(nav: NavController) {
             text = { Text("This removes it from your library along with its progress and bookmarks. Your original file is not deleted.") },
             confirmButton = { TextButton(onClick = {
                 if (PlaybackHub.currentBookId == b.id) PlaybackHub.pause()
+                if (b.cloudKey != null) app.nightowl.dropbox.DropboxSync.cleanup(b)
                 Library.remove(b.id); confirmDelete = null
             }) { Text("Remove") } },
             dismissButton = { TextButton(onClick = { confirmDelete = null }) { Text("Cancel") } },

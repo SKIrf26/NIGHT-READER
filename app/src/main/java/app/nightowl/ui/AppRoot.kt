@@ -73,6 +73,7 @@ import kotlin.math.abs
 object UiEvents {
     val openBook = MutableSharedFlow<String>(extraBufferCapacity = 4)
     val openNowPlaying = MutableSharedFlow<Unit>(extraBufferCapacity = 4)
+    val openRoute = MutableSharedFlow<String>(extraBufferCapacity = 4)
     val importing = MutableStateFlow(false)
     val snackbar = MutableSharedFlow<String>(extraBufferCapacity = 8)
 
@@ -100,6 +101,7 @@ fun AppRoot() {
     NightTheme {
         val nav = rememberNavController()
         LaunchedEffect(Unit) { UiEvents.openBook.collect { nav.navigate(routeFor(it)) } }
+        LaunchedEffect(Unit) { UiEvents.openRoute.collect { r -> if (nav.currentDestination?.route != r) nav.navigate(r) } }
         LaunchedEffect(Unit) {
             UiEvents.openNowPlaying.collect { PlaybackHub.currentBookId?.let { nav.navigate(routeFor(it)) } }
         }
@@ -112,6 +114,7 @@ fun AppRoot() {
                 composable("pdf/{id}") { PdfPagesScreen(nav, it.arguments?.getString("id") ?: "") }
                 composable("voices") { VoicesScreen(nav) }
                 composable("settings") { SettingsScreen(nav) }
+                composable("dropbox") { DropboxScreen(nav) }
             }
         }
     }

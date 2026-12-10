@@ -46,6 +46,7 @@ data class Settings(
     val volumeKeysTurnPages: Boolean = false,
     val librarySort: String = "recent",
     val libraryGrid: Boolean = true,
+    val dropboxSync: Boolean = true,
 )
 
 object Prefs {
@@ -82,7 +83,7 @@ object Prefs {
         put("theme", s.theme); put("fontSize", s.fontSize); put("font", s.fontFamily)
         put("lineHeight", s.lineHeight.toDouble()); put("margin", s.margin); put("justify", s.justify)
         put("screenOn", s.keepScreenOn); put("follow", s.followTts); put("volKeys", s.volumeKeysTurnPages)
-        put("sort", s.librarySort); put("grid", s.libraryGrid)
+        put("sort", s.librarySort); put("grid", s.libraryGrid); put("dbxSync", s.dropboxSync)
     }
 
     private fun decode(o: JSONObject): Settings {
@@ -122,6 +123,7 @@ object Prefs {
             volumeKeysTurnPages = o.optBoolean("volKeys", d.volumeKeysTurnPages),
             librarySort = o.optString("sort", d.librarySort),
             libraryGrid = o.optBoolean("grid", d.libraryGrid),
+            dropboxSync = o.optBoolean("dbxSync", d.dropboxSync),
         )
     }
 }

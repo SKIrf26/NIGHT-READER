@@ -42,10 +42,16 @@ object Library {
         persist()
     }
 
+    /**
+     * Changes a book. When its reading position changes, the time is recorded so the
+     * newest position wins when syncing between devices (unless [keepTimestamp]).
+     */
     @Synchronized
-    fun update(id: String, change: (Book) -> Book) {
+    fun update(id: String, keepTimestamp: Boolean = false, change: (Book) -> Book) {
         val b = get(id) ?: return
-        upsert(change(b))
+        var n = change(b)
+        if (!keepTimestamp && n.position != b.position) n = n.copy(positionAt = System.currentTimeMillis())
+        upsert(n)
     }
 
     @Synchronized
