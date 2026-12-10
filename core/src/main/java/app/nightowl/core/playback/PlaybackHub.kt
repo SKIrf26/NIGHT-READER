@@ -146,6 +146,7 @@ object PlaybackHub {
             .setSeekBackIncrementMs(s.skipBackSec * 1000L)
             .setSeekForwardIncrementMs(s.skipForwardSec * 1000L)
             .setLooper(Looper.getMainLooper())
+            .setMediaSourceFactory(androidx.media3.exoplayer.source.DefaultMediaSourceFactory(StreamingDataSource.factory(app)))
             .build()
         p.addListener(object : Player.Listener {
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
@@ -157,6 +158,12 @@ object PlaybackHub {
             override fun onPlaybackStateChanged(playbackState: Int) {
                 if (playbackState == Player.STATE_ENDED) markFinished()
                 publishNow()
+            }
+            override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                val streaming = p.currentMediaItem?.localConfiguration?.uri?.let { StreamingDataSource.isCloud(it) } == true
+                _message.value = if (streaming) "Couldn't stream from Dropbox. Check your internet connection and try again."
+                                 else "Couldn't play this file (${error.errorCodeName})"
+                p.prepare() // ready to retry from the same spot
             }
         })
         exo = p

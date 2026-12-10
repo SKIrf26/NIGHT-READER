@@ -1,6 +1,9 @@
 package app.nightowl.wear
 
 import android.content.Context
+import app.nightowl.dropbox.DropboxSync
+import app.nightowl.dropbox.DropboxClient
+import app.nightowl.core.playback.StreamingDataSource
 import android.net.Uri
 import app.nightowl.core.data.Library
 import app.nightowl.core.model.Book
@@ -154,8 +157,12 @@ object WearSync {
                     BookKind.AUDIO -> {
                         val tracks = JSONArray()
                         book.tracks.forEachIndexed { i, t ->
-                            val name = "track%04d.%s".format(i, t.uri.substringAfterLast('.', "mp3").take(4).filter { it.isLetterOrDigit() }.ifEmpty { "mp3" })
-                            files.add(name to { context.contentResolver.openInputStream(Uri.parse(t.uri)) })
+                            val name = "track%04d.%s".format(i, t.uri.substringAfterLast('#').substringAfterLast('.', "mp3").take(4).filter { it.isLetterOrDigit() }.ifEmpty { "mp3" })
+                            files.add(name to {
+                                if (StreamingDataSource.isCloud(t.uri))
+                                    java.net.URL(DropboxClient.tempLinkBlocking(DropboxSync.idOf(t.uri))).openStream()
+                                else context.contentResolver.openInputStream(Uri.parse(t.uri))
+                            })
                             tracks.put(JSONObject(t.toJson().toString()).put("uri", name))
                         }
                         meta.put("tracks", tracks)

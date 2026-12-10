@@ -168,6 +168,19 @@ object DropboxClient {
         if (!tmp.renameTo(dest)) { tmp.copyTo(dest, overwrite = true); tmp.delete() }
     }
 
+    private val links = java.util.concurrent.ConcurrentHashMap<String, Pair<String, Long>>()
+
+    /**
+     * A direct https link to a file, valid for about 4 hours (cached for 3).
+     * Blocking: call from a background thread.
+     */
+    fun tempLinkBlocking(pathOrId: String): String {
+        links[pathOrId]?.let { (link, at) -> if (System.currentTimeMillis() - at < 3 * 3600_000L) return link }
+        val link = JSONObject(rpc("files/get_temporary_link", JSONObject().put("path", pathOrId))).getString("link")
+        links[pathOrId] = link to System.currentTimeMillis()
+        return link
+    }
+
     /** Reads a small text file, or null if it doesn't exist yet. */
     suspend fun readText(path: String): String? = withContext(Dispatchers.IO) {
         val c = content("files/download", JSONObject().put("path", path))

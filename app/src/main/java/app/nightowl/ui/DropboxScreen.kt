@@ -68,6 +68,7 @@ fun DropboxScreen(nav: NavController) {
     var error by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     var pasteDialog by remember { mutableStateOf(false) }
+    var audioChoice by remember { mutableStateOf<DbxEntry?>(null) }
 
     LaunchedEffect(account, path) {
         if (account == null) return@LaunchedEffect
@@ -130,12 +131,20 @@ fun DropboxScreen(nav: NavController) {
                             Card(Modifier.fillMaxWidth().padding(12.dp)) {
                                 Column(Modifier.padding(16.dp)) {
                                     Text("$audioHere audio files in this folder", style = MaterialTheme.typography.titleSmall)
-                                    Text("Add them as one audiobook, played in name order.", style = MaterialTheme.typography.bodySmall)
+                                    Text("Add them as one audiobook, played in name order. Streaming plays straight from " +
+                                        "Dropbox and saves space; downloading lets you listen without internet.",
+                                        style = MaterialTheme.typography.bodySmall)
                                     Spacer(Modifier.height(8.dp))
-                                    Button(enabled = !busy, onClick = {
-                                        val folder = here
-                                        import { DropboxSync.importAudioFolder(folder, list) }
-                                    }) { Text("Add as audiobook") }
+                                    androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Button(enabled = !busy, onClick = {
+                                            val folder = here
+                                            import { DropboxSync.streamAudio(folder.name, "dropbox:${folder.id}", list, list) }
+                                        }) { Text("Stream") }
+                                        OutlinedButton(enabled = !busy, onClick = {
+                                            val folder = here
+                                            import { DropboxSync.importAudioFolder(folder, list) }
+                                        }) { Text("Download") }
+                                    }
                                 }
                             }
                         }
@@ -158,7 +167,8 @@ fun DropboxScreen(nav: NavController) {
                                     if (e.folder) {
                                         stack.add(here)
                                         here = e
-                                    } else import { DropboxSync.importFile(e) }
+                                    } else if (ext in Formats.audio) audioChoice = e
+                                    else import { DropboxSync.importFile(e) }
                                 },
                             )
                         }
@@ -166,6 +176,19 @@ fun DropboxScreen(nav: NavController) {
                 }
             }
         }
+    }
+
+    audioChoice?.let { f ->
+        AlertDialog(
+            onDismissRequest = { audioChoice = null },
+            title = { Text(f.name, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+            text = { Text("Stream it from Dropbox (saves space, needs internet), or download it to listen offline?") },
+            confirmButton = { TextButton(onClick = {
+                audioChoice = null
+                import { DropboxSync.streamAudio(f.name.substringBeforeLast('.'), "dropbox:${f.id}", listOf(f), entries ?: emptyList()) }
+            }) { Text("Stream") } },
+            dismissButton = { TextButton(onClick = { audioChoice = null; import { DropboxSync.importFile(f) } }) { Text("Download") } },
+        )
     }
 
     if (pasteDialog) {

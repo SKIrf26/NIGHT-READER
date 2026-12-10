@@ -1,6 +1,10 @@
 package app.nightowl.dropbox
 
 import android.content.Context
+import app.nightowl.core.model.Bookmark
+import app.nightowl.core.model.BookKind
+import app.nightowl.core.model.Track
+import app.nightowl.core.playback.StreamingDataSource
 import android.net.Uri
 import app.nightowl.core.data.Library
 import app.nightowl.core.data.Prefs
@@ -49,10 +53,12 @@ object DropboxSync {
     fun init(context: Context) {
         app = context.applicationContext
         DropboxClient.init(app)
+        // Let the player stream "dropbox:" tracks through fresh download links
+        StreamingDataSource.resolver = { uri -> DropboxClient.tempLinkBlocking(idOf(uri.toString())) }
         // Push whenever a Dropbox book's position changes (after things settle for a few seconds)
         scope.launch {
             Library.books
-                .map { list -> list.filter { it.cloudKey != null }.associate { it.cloudKey to it.positionAt } }
+                .map { list -> list.filter { it.cloudKey != null }.associate { it.cloudKey to (it.positionAt to it.bookmarksAt) } }
                 .distinctUntilChanged()
                 .debounce(8_000)
                 .collect { if (enabled) runCatching { sync() } }
@@ -74,6 +80,19 @@ object DropboxSync {
             val key = b.cloudKey!!
             val r = remote.optJSONObject(key)
             val rAt = r?.optLong("at") ?: 0L
+            // Bookmarks & highlights: newest list wins
+            val rBmAt = r?.optLong("bmAt") ?: 0L
+            if (r != null && rBmAt > b.bookmarksAt + 2_000 && r.has("bm")) {
+                val arr = r.getJSONArray("bm")
+                val bms = List(arr.length()) { Bookmark.fromJson(arr.getJSONObject(it)) }
+                Library.update(b.id, keepTimestamp = true) { it.copy(bookmarks = bms, bookmarksAt = rBmAt) }
+                applied++
+            } else if (b.bookmarksAt > rBmAt + 2_000) {
+                val entry = r ?: JSONObject().also { remote.put(key, it) }
+                entry.put("bmAt", b.bookmarksAt).put("bm", org.json.JSONArray().apply { b.bookmarks.forEach { put(it.toJson()) } })
+                    .put("title", b.title)
+                changed = true
+            }
             when {
                 r != null && rAt > b.positionAt + 2_000 -> {
                     // Another device is further along (more recent): take its position
@@ -87,9 +106,10 @@ object DropboxSync {
                     applied++
                 }
                 b.positionAt > rAt + 2_000 -> {
-                    remote.put(key, JSONObject()
+                    val entry = remote.optJSONObject(key) ?: JSONObject().also { remote.put(key, it) }
+                    entry
                         .put("at", b.positionAt).put("pos", b.position.toJson()).put("progress", b.progress.toDouble())
-                        .put("finished", b.finished).put("title", b.title).put("device", android.os.Build.MODEL))
+                        .put("finished", b.finished).put("title", b.title).put("device", android.os.Build.MODEL)
                     changed = true
                 }
             }
@@ -151,6 +171,65 @@ object DropboxSync {
             _status.value = null
         }
     }
+
+    /**
+     * Adds audio files as one audiobook that plays straight from Dropbox (nothing is
+     * downloaded up front; recently played audio is cached for smooth rewinding).
+     */
+    suspend fun streamAudio(title: String, key: String, files: List<DbxEntry>, all: List<DbxEntry>): ImportResult = withContext(Dispatchers.IO) {
+        val audio = files.filter { !it.folder && it.name.substringAfterLast('.', "").lowercase() in Formats.audio }
+            .sortedWith { a, b -> TextUtil.naturalCompare(a.name, b.name) }
+        if (audio.isEmpty()) return@withContext ImportResult(emptyList(), listOf("No audio files found"))
+        try {
+            var album: String? = null
+            var artist: String? = null
+            var art: ByteArray? = null
+            val tracks = audio.mapIndexed { i, f ->
+                _status.value = "Reading ${f.name} (${i + 1} of ${audio.size})…"
+                val mmr = android.media.MediaMetadataRetriever()
+                try {
+                    mmr.setDataSource(DropboxClient.tempLinkBlocking(f.id), HashMap())
+                    val dur = mmr.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+                    if (album == null) album = mmr.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_ALBUM)
+                    if (artist == null) artist = mmr.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_ARTIST)
+                    if (art == null && i == 0) art = mmr.embeddedPicture
+                    val t = mmr.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_TITLE)
+                    Track(cloudUri(f), t?.takeIf { it.isNotBlank() && audio.size > 1 } ?: f.name.substringBeforeLast('.'), dur)
+                } catch (e: Exception) {
+                    Track(cloudUri(f), f.name.substringBeforeLast('.'), 0L)
+                } finally { runCatching { mmr.release() } }
+            }
+            if (art == null) {
+                val cover = all.firstOrNull { !it.folder && it.name.substringAfterLast('.', "").lowercase() in Formats.image &&
+                    it.name.lowercase().let { n -> n.startsWith("cover") || n.startsWith("folder") || n.startsWith("front") } }
+                    ?: all.firstOrNull { !it.folder && it.name.substringAfterLast('.', "").lowercase() in Formats.image }
+                if (cover != null && cover.size < 15_000_000) {
+                    val tmp = File(app.cacheDir, "dbx-cover")
+                    runCatching { DropboxClient.download(cover.id, tmp); art = tmp.readBytes() }
+                    tmp.delete()
+                }
+            }
+            val id = java.util.UUID.randomUUID().toString().replace("-", "").take(12)
+            val dir = Library.bookDir(id)
+            val book = Book(
+                id = id, title = album?.takeIf { it.isNotBlank() } ?: title, author = artist ?: "",
+                format = audio.first().name.substringAfterLast('.').uppercase(), kind = BookKind.AUDIO,
+                source = key, coverPath = TextUtil.saveCover(art, dir),
+                chapterTitles = tracks.map { it.title }, tracks = tracks,
+            )
+            Library.upsert(book)
+            link(book, key)
+            ImportResult(listOf(book), emptyList())
+        } finally {
+            _status.value = null
+        }
+    }
+
+    /** "dropbox:id:abc#Chapter 1.mp3" — the name keeps the file type for players and speakers. */
+    private fun cloudUri(f: DbxEntry) = "${StreamingDataSource.CLOUD_SCHEME}:${f.id}#${Uri.encode(f.name)}"
+
+    /** The Dropbox file id inside a cloud uri. */
+    fun idOf(uri: String): String = uri.substringAfter(':').substringBefore('#')
 
     /** Remembers which Dropbox item a book came from, and picks up any saved position for it. */
     private suspend fun link(book: Book, key: String) {

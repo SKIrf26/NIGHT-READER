@@ -1,6 +1,9 @@
 package app.nightowl.cast
 
 import android.content.Context
+import app.nightowl.dropbox.DropboxSync
+import app.nightowl.dropbox.DropboxClient
+import app.nightowl.core.playback.StreamingDataSource
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
@@ -91,7 +94,11 @@ object CastRoute : RemoteRoute, SessionAvailabilityListener {
                 val items = book.tracks.mapIndexed { i, t ->
                     val uri = Uri.parse(t.uri)
                     val mime = mimeFor(uri)
-                    item(srv.serveUri("a/${book.id}/$i", uri, mime), mime, book, t.title, art, i, book.tracks.size)
+                    val url = if (StreamingDataSource.isCloud(uri)) {
+                        val id = DropboxSync.idOf(t.uri)
+                        srv.serveRemote("a/${book.id}/$i", mime) { DropboxClient.tempLinkBlocking(id) }
+                    } else srv.serveUri("a/${book.id}/$i", uri, mime)
+                    item(url, mime, book, t.title, art, i, book.tracks.size)
                 }
                 if (items.isEmpty()) return
                 p.setMediaItems(items, at.chapter.coerceIn(0, items.size - 1), at.positionMs)
@@ -179,8 +186,10 @@ object CastRoute : RemoteRoute, SessionAvailabilityListener {
     }
 
     private fun mimeFor(uri: Uri): String {
-        app.contentResolver.getType(uri)?.takeIf { it.startsWith("audio/") }?.let { return it }
-        return when (uri.lastPathSegment?.substringAfterLast('.', "")?.lowercase()) {
+        if (!StreamingDataSource.isCloud(uri))
+            runCatching { app.contentResolver.getType(uri) }.getOrNull()?.takeIf { it.startsWith("audio/") }?.let { return it }
+        val name = uri.fragment ?: uri.lastPathSegment
+        return when (name?.substringAfterLast('.', "")?.lowercase()) {
             "m4a", "m4b", "aac", "mp4" -> "audio/mp4"
             "ogg", "oga", "opus" -> "audio/ogg"
             "flac" -> "audio/flac"

@@ -25,6 +25,8 @@ class LocalMediaServer(private val context: Context) {
     private sealed class Source(val mime: String) {
         class FileSource(val file: File, mime: String) : Source(mime)
         class UriSource(val uri: Uri, mime: String) : Source(mime)
+        /** A file elsewhere on the internet, fetched through a link made fresh on each request. */
+        class RemoteSource(val link: () -> String, mime: String) : Source(mime)
     }
 
     private val routes = ConcurrentHashMap<String, Source>()
@@ -61,6 +63,11 @@ class LocalMediaServer(private val context: Context) {
     fun serveUri(path: String, uri: Uri, mime: String): String {
         if (uri.scheme == "file") return serveFile(path, File(uri.path ?: ""), mime)
         routes[path] = Source.UriSource(uri, mime); return url(path)
+    }
+
+    /** Relays a cloud file to the speaker, so its short-lived download link never expires mid-book. */
+    fun serveRemote(path: String, mime: String, link: () -> String): String {
+        routes[path] = Source.RemoteSource(link, mime); return url(path)
     }
 
     private fun url(path: String) = "http://${lanAddress() ?: "127.0.0.1"}:${server?.localPort ?: 0}/$token/$path"
@@ -100,13 +107,16 @@ class LocalMediaServer(private val context: Context) {
             writeHead(out, "404 Not Found", "text/plain", 0, null); return
         }
 
+        if (src is Source.RemoteSource) { relay(src, method, headers["range"], out); return }
+
         var input: InputStream? = null
         var raf: RandomAccessFile? = null
         try {
             val length: Long
             when (src) {
                 is Source.FileSource -> { raf = RandomAccessFile(src.file, "r"); length = raf.length() }
-                is Source.UriSource -> {
+                is Source.RemoteSource -> return
+            is Source.UriSource -> {
                     val afd = context.contentResolver.openAssetFileDescriptor(src.uri, "r")
                         ?: run { writeHead(out, "404 Not Found", "text/plain", 0, null); return }
                     length = afd.length
@@ -154,6 +164,19 @@ class LocalMediaServer(private val context: Context) {
             runCatching { input?.close() }
             runCatching { raf?.close() }
         }
+    }
+
+    private fun relay(src: Source.RemoteSource, method: String, range: String?, out: OutputStream) {
+        val c = java.net.URL(src.link()).openConnection() as java.net.HttpURLConnection
+        c.connectTimeout = 20_000; c.readTimeout = 60_000
+        if (range != null) c.setRequestProperty("Range", range)
+        if (method == "HEAD") c.requestMethod = "HEAD"
+        val code = c.responseCode
+        val status = when (code) { 206 -> "206 Partial Content"; 200 -> "200 OK"; 416 -> "416 Range Not Satisfiable"; else -> "502 Bad Gateway" }
+        writeHead(out, status, src.mime, c.contentLengthLong, c.getHeaderField("Content-Range"))
+        if (method == "HEAD" || code !in 200..299) { c.disconnect(); return }
+        c.inputStream.use { it.copyTo(out, 64 * 1024) }
+        out.flush()
     }
 
     private fun writeHead(out: OutputStream, status: String, mime: String, length: Long, contentRange: String?) {

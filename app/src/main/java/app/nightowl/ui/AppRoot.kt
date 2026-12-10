@@ -101,6 +101,9 @@ fun AppRoot() {
     NightTheme {
         val nav = rememberNavController()
         LaunchedEffect(Unit) { UiEvents.openBook.collect { nav.navigate(routeFor(it)) } }
+        LaunchedEffect(Unit) {
+            PlaybackHub.message.collect { m -> if (m != null) { UiEvents.snackbar.tryEmit(m); PlaybackHub.clearMessage() } }
+        }
         LaunchedEffect(Unit) { UiEvents.openRoute.collect { r -> if (nav.currentDestination?.route != r) nav.navigate(r) } }
         LaunchedEffect(Unit) {
             UiEvents.openNowPlaying.collect { PlaybackHub.currentBookId?.let { nav.navigate(routeFor(it)) } }

@@ -22,5 +22,7 @@ dependencies {
     api("androidx.core:core-ktx:1.16.0")
     api("androidx.media3:media3-exoplayer:1.7.1")
     api("androidx.media3:media3-session:1.7.1")
+    api("androidx.media3:media3-datasource:1.7.1")
+    api("androidx.media3:media3-database:1.7.1")
     api("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
 }

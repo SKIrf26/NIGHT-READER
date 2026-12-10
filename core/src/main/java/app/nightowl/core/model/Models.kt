@@ -77,6 +77,8 @@ data class Book(
     val positionAt: Long = 0L,
     /** Cloud file this book came from, e.g. "dropbox:id:abc123". Used to sync progress. */
     val cloudKey: String? = null,
+    /** When bookmarks/highlights last changed (for syncing). */
+    val bookmarksAt: Long = 0L,
 ) {
     val totalDurationMs: Long get() = tracks.sumOf { it.durationMs }
 
@@ -90,7 +92,7 @@ data class Book(
         .put("finished", finished).put("fav", favorite)
         .put("bookmarks", JSONArray().apply { bookmarks.forEach { put(it.toJson()) } })
         .put("listened", listenedMs).put("speed", speed.toDouble()).put("voice", voice)
-        .put("onWatch", onWatch).put("posAt", positionAt).put("cloud", cloudKey)
+        .put("onWatch", onWatch).put("posAt", positionAt).put("cloud", cloudKey).put("bmAt", bookmarksAt)
 
     companion object {
         fun fromJson(o: JSONObject): Book {
@@ -120,6 +122,7 @@ data class Book(
                 voice = if (o.isNull("voice")) null else o.optString("voice"),
                 onWatch = o.optBoolean("onWatch"),
                 positionAt = o.optLong("posAt"),
+                bookmarksAt = o.optLong("bmAt"),
                 cloudKey = if (o.isNull("cloud")) null else o.optString("cloud").ifBlank { null },
             )
         }

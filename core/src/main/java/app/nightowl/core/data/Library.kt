@@ -51,6 +51,7 @@ object Library {
         val b = get(id) ?: return
         var n = change(b)
         if (!keepTimestamp && n.position != b.position) n = n.copy(positionAt = System.currentTimeMillis())
+        if (!keepTimestamp && n.bookmarks != b.bookmarks) n = n.copy(bookmarksAt = System.currentTimeMillis())
         upsert(n)
     }
 
