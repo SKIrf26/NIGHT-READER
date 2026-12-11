@@ -72,7 +72,7 @@ relaunch; tap_desc "More" && shot g03-more-menu && tap_desc "Voices" && shot g04
 relaunch; tap_desc "More" && sleep 1 && tap_desc "Settings" && shot g05-settings 3 && \
   for i in 1 2 3 4 5 6; do adb shell input swipe $((W/2)) $((HH*3/4)) $((W/2)) $((HH/4)) 500; shot g05-settings-$i 1; done
 relaunch; tap_desc "More" && sleep 1 && tap_desc "Show as list" && shot g06-list && tap_desc "More" && sleep 1 && tap_desc "Show as grid"
-relaunch; tap_desc "The Quiet Night (EPUB)" partial && shot g07-reader 4 && {
+relaunch; tap_desc "Search" && sleep 1 && adb shell input text "EPUB" && sleep 2 && adb shell input keyevent KEYCODE_BACK && sleep 1; tap_desc "The Quiet Night (EPUB)" partial && shot g07-reader 4 && {
   tap_desc "Appearance" && shot g08-appearance; adb shell input keyevent KEYCODE_BACK; sleep 1
   tap_desc "Contents" && shot g09-contents; adb shell input keyevent KEYCODE_BACK; sleep 1
   tap_desc "Sleep" && shot g10-sleep; adb shell input keyevent KEYCODE_BACK; sleep 1
