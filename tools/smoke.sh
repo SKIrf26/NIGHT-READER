@@ -15,8 +15,12 @@ sleep 6
 adb exec-out screencap -p > $O/00-launch.png
 
 tap_desc() {  # tap the first UI element whose content-desc or text matches $1 (exact), or contains it with $2=partial
-  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
-  adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1
+  rm -f /tmp/ui.xml
+  for t in 1 2 3; do
+    adb shell rm -f /sdcard/ui.xml; adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+    adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1 && [ -s /tmp/ui.xml ] && break; sleep 2
+  done
+  [ -s /tmp/ui.xml ] || { echo "ui dump failed for $1"; return 1; }
   b=$(python3 - "$1" "${2:-exact}" "${3:-tap}" <<'PY'
 import re,sys,html
 x=open('/tmp/ui.xml',encoding='utf-8').read()
@@ -60,6 +64,10 @@ done
 adb shell am start -W -n $PKG/app.nightowl.MainActivity
 shot 90-library 3
 # --- extra screens for the user guide ---
+adb shell input keyevent KEYCODE_MEDIA_PAUSE; adb shell cmd media_session dispatch pause >/dev/null 2>&1; sleep 2
+tap_desc "Play/pause" >/dev/null 2>&1 || true; sleep 1
+adb shell input keyevent KEYCODE_MEDIA_PAUSE; sleep 2
+shot 90-library 1
 H=$(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1); W=${H%x*}; HH=${H#*x}
 tap_desc "Add" && shot g01-add-menu
 tap_desc "From Dropbox…" && shot g02-dropbox 3
