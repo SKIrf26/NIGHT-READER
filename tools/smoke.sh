@@ -7,6 +7,7 @@ S=/tmp/samples
 O=shots
 mkdir -p $O
 adb install -r -g $APK
+adb shell settings put global hide_error_dialogs 1 >/dev/null 2>&1 || true
 adb shell settings put global window_animation_scale 0
 adb shell settings put global transition_animation_scale 0
 adb shell settings put global animator_duration_scale 0
@@ -21,6 +22,10 @@ tap_desc() {  # tap the first UI element whose content-desc or text matches $1 (
     adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1 && [ -s /tmp/ui.xml ] && break; sleep 2
   done
   [ -s /tmp/ui.xml ] || { echo "ui dump failed for $1"; return 1; }
+  if grep -q "isn&apos;t responding\|isn't responding" /tmp/ui.xml; then   # emulator system popup: choose Wait, then look again
+    adb shell input keyevent KEYCODE_BACK; adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null 2>&1; sleep 2
+    adb shell rm -f /sdcard/ui.xml; adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1
+  fi
   b=$(python3 - "$1" "${2:-exact}" "${3:-tap}" <<'PY'
 import re,sys,html
 x=open('/tmp/ui.xml',encoding='utf-8').read()
