@@ -53,6 +53,10 @@ data class Settings(
     val autoDropbox: Boolean = false,
     val autoDropboxPath: String = "/Night Reader/Inbox",
     val autoDropboxStream: Boolean = true,
+    // Look & behaviour
+    val appStyle: String = "midnight",          // classic | midnight | paper | dusk
+    val keepPlayingAfterClose: Boolean = false,  // keep reading after the app is closed (not just the screen off)
+    val smoothSpeech: Boolean = true,            // send a few sentences at a time = fewer pauses
 )
 
 object Prefs {
@@ -92,6 +96,7 @@ object Prefs {
         put("sort", s.librarySort); put("grid", s.libraryGrid); put("dbxSync", s.dropboxSync)
         put("auto", s.autoImport); put("autoFolders", JSONArray(s.autoFolders)); put("autoDbx", s.autoDropbox)
         put("autoDbxPath", s.autoDropboxPath); put("autoDbxStream", s.autoDropboxStream)
+        put("style", s.appStyle); put("keepPlaying", s.keepPlayingAfterClose); put("smooth", s.smoothSpeech)
     }
 
     private fun decode(o: JSONObject): Settings {
@@ -137,6 +142,9 @@ object Prefs {
             autoDropbox = o.optBoolean("autoDbx", d.autoDropbox),
             autoDropboxPath = o.optString("autoDbxPath", d.autoDropboxPath),
             autoDropboxStream = o.optBoolean("autoDbxStream", d.autoDropboxStream),
+            appStyle = o.optString("style", d.appStyle),
+            keepPlayingAfterClose = o.optBoolean("keepPlaying", d.keepPlayingAfterClose),
+            smoothSpeech = o.optBoolean("smooth", d.smoothSpeech),
         )
     }
 }

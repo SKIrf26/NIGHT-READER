@@ -142,6 +142,8 @@ fun LibraryScreen(nav: NavController) {
             }
         }
 
+    val hero = if (filter == "All" && query.isBlank()) continueBook(books) else null
+
     Scaffold(
         topBar = {
             if (searching) {
@@ -151,7 +153,7 @@ fun LibraryScreen(nav: NavController) {
                 }, actions = { IconButton(onClick = { searching = false; query = "" }) { Icon(Icons.Default.Close, "Close search") } })
             } else {
                 TopAppBar(
-                    title = { Text("Night Reader", fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    title = { Text("Night Reader", style = MaterialTheme.typography.headlineSmall, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     actions = {
                         app.nightowl.cast.CastButton()
                         IconButton(onClick = { searching = true }) { Icon(Icons.Default.Search, "Search") }
@@ -209,6 +211,9 @@ fun LibraryScreen(nav: NavController) {
             } else if (s.libraryGrid) {
                 LazyVerticalGrid(GridCells.Adaptive(112.dp), contentPadding = PaddingValues(12.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    hero?.let { h -> item(key = "hero", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
+                        ContinueCard(h) { nav.navigate(routeFor(h.id)) }
+                    } }
                     items(filtered, key = { it.id }) { b ->
                         Box {
                             Column(Modifier.combinedClickable(onClick = { nav.navigate(routeFor(b.id)) }, onLongClick = { menuFor = b })) {
@@ -228,6 +233,7 @@ fun LibraryScreen(nav: NavController) {
                 }
             } else {
                 LazyColumn(contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    hero?.let { h -> item(key = "hero") { ContinueCard(h) { nav.navigate(routeFor(h.id)) } } }
                     items(filtered, key = { it.id }) { b ->
                         Box {
                             Row(Modifier.fillMaxWidth().combinedClickable(onClick = { nav.navigate(routeFor(b.id)) }, onLongClick = { menuFor = b })) {

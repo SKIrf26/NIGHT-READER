@@ -85,6 +85,16 @@ class MainActivity : AppCompatActivity() {
         app.nightowl.dropbox.DropboxSync.syncSoon()
     }
 
+    /** Backed out of the app (not just switched away or screen off): stop reading unless asked not to. */
+    override fun onDestroy() {
+        if (isFinishing && !isChangingConfigurations && !app.nightowl.core.data.Prefs.current.keepPlayingAfterClose
+            && app.nightowl.core.playback.PlaybackHub.remoteName.value == null) {
+            app.nightowl.core.playback.PlaybackHub.pause()
+            app.nightowl.core.playback.PlaybackHub.saveProgress()
+        }
+        super.onDestroy()
+    }
+
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
         if ((keyCode == KeyEvent.KEYCODE_VOLUME_DOWN || keyCode == KeyEvent.KEYCODE_VOLUME_UP) && KeyBus.handler?.invoke(keyCode) == true) return true
         return super.onKeyDown(keyCode, event)

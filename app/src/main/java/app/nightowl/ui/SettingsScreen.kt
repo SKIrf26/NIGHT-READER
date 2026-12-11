@@ -57,6 +57,9 @@ fun SettingsScreen(nav: NavController) {
             navigationIcon = { IconButton(onClick = { nav.popBackStack() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } })
     }) { pad ->
         Column(Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
+            Section("Look")
+            LookPicker()
+
             Section("Falling asleep")
             Text("Default sleep timer: ${s.sleepDefaultMin} min")
             Slider(s.sleepDefaultMin.toFloat(), { v -> set { it.copy(sleepDefaultMin = v.toInt()) } }, valueRange = 5f..120f)
@@ -103,6 +106,9 @@ fun SettingsScreen(nav: NavController) {
             val totalListened = books.sumOf { it.listenedMs }
             Text("${books.size} books · ${books.count { it.finished }} finished · listened ${formatMs(totalListened)} in total")
             Toggle("Keep screen on while reading", s.keepScreenOn) { v -> set { it.copy(keepScreenOn = v) } }
+            Toggle("Keep playing after I close the app", s.keepPlayingAfterClose) { v -> set { it.copy(keepPlayingAfterClose = v) } }
+            Text("Off: backing out of Night Reader or swiping it away stops the book. Turning the screen off or going " +
+                "to another app never stops it.", style = MaterialTheme.typography.bodySmall)
 
             Section("Auto-import")
             AutoImportSettings()

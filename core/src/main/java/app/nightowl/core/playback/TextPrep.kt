@@ -11,7 +11,25 @@ data class Segment(val paragraph: Int, val start: Int, val end: Int, val charsBe
 object TextPrep {
     private const val MAX_SEG = 380
 
-    fun segment(chapter: Chapter, locale: Locale = Locale.getDefault()): List<Segment> {
+    /**
+     * Splits a chapter into pieces for the voice. With [merge] > 0, neighbouring sentences in the
+     * same paragraph are joined up to that many characters, so the engine pauses less often.
+     */
+    fun segment(chapter: Chapter, locale: Locale = Locale.getDefault(), merge: Int = 0): List<Segment> {
+        val raw = sentences(chapter, locale)
+        if (merge <= 0 || raw.isEmpty()) return raw
+        val out = ArrayList<Segment>(raw.size)
+        var cur = raw[0]
+        for (i in 1 until raw.size) {
+            val s = raw[i]
+            if (s.paragraph == cur.paragraph && s.end - cur.start <= merge) cur = cur.copy(end = s.end)
+            else { out.add(cur); cur = s }
+        }
+        out.add(cur)
+        return out
+    }
+
+    private fun sentences(chapter: Chapter, locale: Locale): List<Segment> {
         val out = ArrayList<Segment>()
         var before = 0
         val it = BreakIterator.getSentenceInstance(locale)

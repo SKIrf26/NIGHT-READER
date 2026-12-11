@@ -132,7 +132,15 @@ fun VoicesScreen(nav: NavController) {
                         onValueChangeFinished = { PlaybackHub.settingsChanged() })
                     Slider(s.pitch, { v -> Prefs.update { it.copy(pitch = (v * 20).toInt() / 20f) } }, valueRange = 0.6f..1.6f,
                         onValueChangeFinished = { PlaybackHub.settingsChanged() })
-                    Text("Pause between sentences: ${s.sentencePauseMs} ms", style = MaterialTheme.typography.bodyMedium)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Smoother reading (fewer pauses)", style = MaterialTheme.typography.bodyMedium)
+                            Text("Gives the voice a few sentences at a time, so it doesn't stop after each one.",
+                                style = MaterialTheme.typography.bodySmall)
+                        }
+                        androidx.compose.material3.Switch(s.smoothSpeech, { v -> Prefs.update { it.copy(smoothSpeech = v) }; PlaybackHub.settingsChanged() })
+                    }
+                    Text("Extra pause between sentences: ${s.sentencePauseMs} ms", style = MaterialTheme.typography.bodyMedium)
                     Slider(s.sentencePauseMs.toFloat(), { v -> Prefs.update { it.copy(sentencePauseMs = (v / 50).toInt() * 50) } },
                         valueRange = 0f..1000f, onValueChangeFinished = { PlaybackHub.settingsChanged() })
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

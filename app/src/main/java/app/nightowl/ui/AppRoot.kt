@@ -142,11 +142,11 @@ fun CoverImage(path: String?, title: String, modifier: Modifier = Modifier) {
     }
     val b = bmp
     if (b != null) {
-        Image(b.asImageBitmap(), title, modifier.clip(RoundedCornerShape(8.dp)), contentScale = ContentScale.Crop)
+        Image(b.asImageBitmap(), title, modifier.clip(MaterialTheme.shapes.small), contentScale = ContentScale.Crop)
     } else {
         val hue = (abs(title.hashCode()) % 360).toFloat()
         Box(
-            modifier.clip(RoundedCornerShape(8.dp)).background(Color.hsv(hue, 0.45f, 0.42f)).padding(8.dp),
+            modifier.clip(MaterialTheme.shapes.small).background(Color.hsv(hue, 0.45f, 0.42f)).padding(8.dp),
             contentAlignment = Alignment.Center,
         ) {
             Text(title, color = Color.White, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center,

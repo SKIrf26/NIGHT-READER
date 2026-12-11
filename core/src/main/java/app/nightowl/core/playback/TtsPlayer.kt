@@ -156,6 +156,11 @@ class TtsPlayer(private val context: Context, looper: Looper) : SimpleBasePlayer
 
     fun refreshSettings() {
         val s = Prefs.current
+        if (content != null) {
+            val keep = currentPosition()
+            loadChapter(chapter)
+            segIndex = segmentFor(keep.paragraph, keep.charOffset)
+        }
         ensureEngine(s.ttsEngine, s.ttsVoice)
         tts?.setPitch(s.pitch)
         pitch = s.pitch
@@ -207,7 +212,8 @@ class TtsPlayer(private val context: Context, looper: Looper) : SimpleBasePlayer
     private fun loadChapter(index: Int) {
         val c = content ?: return
         chapter = index
-        segs = if (c.chapters.isEmpty()) emptyList() else TextPrep.segment(c.chapters[index])
+        segs = if (c.chapters.isEmpty()) emptyList()
+               else TextPrep.segment(c.chapters[index], merge = if (Prefs.current.smoothSpeech) 280 else 0)
         identity = BooleanArray(segs.size)
         segIndex = 0
         wordStart = -1; wordEnd = -1
@@ -415,7 +421,8 @@ class TtsPlayer(private val context: Context, looper: Looper) : SimpleBasePlayer
                 t.speak(text, TextToSpeech.QUEUE_ADD, params, id)
             }
             val lastInPara = queuedUntil == segs.size - 1 || segs[queuedUntil + 1].paragraph != seg.paragraph
-            val pause = s.sentencePauseMs + if (lastInPara) 250 else 0
+            // No added silence at all when the pause slider is at 0
+            val pause = if (s.sentencePauseMs <= 0) 0 else s.sentencePauseMs + if (lastInPara) s.sentencePauseMs / 2 else 0
             if (pause > 0) t.playSilentUtterance(pause.toLong(), TextToSpeech.QUEUE_ADD, "$id:p")
         }
     }

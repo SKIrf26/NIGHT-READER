@@ -195,10 +195,10 @@ fun ReaderScreen(nav: NavController, id: String) {
     }
 
     val fontFamily = when (s.fontFamily) {
-        "sans" -> FontFamily.SansSerif
+        "sans" -> readerSans(s.appStyle)
         "mono" -> FontFamily.Monospace
         "cursive" -> FontFamily.Cursive
-        else -> FontFamily.Serif
+        else -> readerSerif(s.appStyle)
     }
     val ch = c.chapters.getOrNull(chapter)
 
@@ -461,7 +461,7 @@ fun AppearanceSheet(onDismiss: () -> Unit) {
             Spacer(Modifier.height(8.dp))
             Text("Theme")
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("system" to "Auto", "light" to "Light", "sepia" to "Sepia", "dark" to "Dark", "black" to "Black").forEach { (k, l) ->
+                listOf("system" to (if (styleFor(s.appStyle) != null) "Match app" else "Auto"), "light" to "Light", "sepia" to "Sepia", "dark" to "Dark", "black" to "Black").forEach { (k, l) ->
                     FilterChip(s.theme == k, { Prefs.update { it.copy(theme = k) } }, label = { Text(l) })
                 }
             }

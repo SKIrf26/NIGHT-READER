@@ -31,8 +31,13 @@ class PlaybackService : MediaSessionService() {
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
 
+    /** Swiped away from recent apps: stop reading unless the user asked to keep playing. */
     override fun onTaskRemoved(rootIntent: Intent?) {
         val p = session?.player
+        if (!app.nightowl.core.data.Prefs.current.keepPlayingAfterClose && p != null && p.playWhenReady) {
+            PlaybackHub.pause()
+            PlaybackHub.saveProgress()
+        }
         if (p == null || !p.playWhenReady || p.mediaItemCount == 0) stopSelf()
     }
 
