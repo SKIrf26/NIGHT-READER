@@ -29,7 +29,11 @@ val NightIndigo = Color(0xFF8C9EFF)
 val MoonGold = Color(0xFFF5D98B)
 
 // Bundled fonts (SIL Open Font License, see /licenses/fonts in the source)
-private fun family(res: Int, vararg weights: Int) = FontFamily(weights.map { Font(res, FontWeight(it)) })
+@OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
+private fun family(res: Int, vararg weights: Int) = FontFamily(weights.map {
+    Font(res, FontWeight(it), variationSettings = androidx.compose.ui.text.font.FontVariation.Settings(
+        androidx.compose.ui.text.font.FontVariation.weight(it)))
+})
 val Cormorant = family(R.font.cormorant, 400, 500, 600, 700)
 val NewsreaderFont = family(R.font.newsreader, 400, 500, 600, 700)
 val ManropeFont = family(R.font.manrope, 400, 500, 600, 700, 800)

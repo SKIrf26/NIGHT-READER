@@ -64,44 +64,27 @@ done
 adb shell am start -W -n $PKG/app.nightowl.MainActivity
 shot 90-library 3
 # --- extra screens for the user guide ---
-adb shell input keyevent KEYCODE_MEDIA_PAUSE; adb shell cmd media_session dispatch pause >/dev/null 2>&1; sleep 2
-tap_desc "Play/pause" >/dev/null 2>&1 || true; sleep 1
-adb shell input keyevent KEYCODE_MEDIA_PAUSE; sleep 2
-shot 90-library 1
+relaunch() { adb shell am force-stop $PKG; sleep 1; adb shell am start -W -n $PKG/app.nightowl.MainActivity >/dev/null; sleep 4; }
 H=$(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1); W=${H%x*}; HH=${H#*x}
-tap_desc "Add" && shot g01-add-menu
-tap_desc "From Dropbox…" && shot g02-dropbox 3
-adb shell input keyevent KEYCODE_BACK; sleep 2
-tap_desc "More" && shot g03-more-menu
-tap_desc "Voices" && shot g04-voices 8
-adb shell input keyevent KEYCODE_BACK; sleep 2
-tap_desc "More" && sleep 1 && tap_desc "Settings" && shot g05-settings 3
-for i in 1 2 3 4 5; do adb shell input swipe $((W/2)) $((HH*3/4)) $((W/2)) $((HH/4)) 400; shot g05-settings-$i 1; done
-adb shell input keyevent KEYCODE_BACK; sleep 2
-tap_desc "More" && sleep 1 && tap_desc "Show as list" && shot g06-list
-tap_desc "More" && sleep 1 && tap_desc "Show as grid"; sleep 1
-tap_desc "The Quiet Night (EPUB)" && shot g07-reader 4
-tap_desc "Appearance" && shot g08-appearance
-adb shell input keyevent KEYCODE_BACK; sleep 1
-tap_desc "Contents" && shot g09-contents
-adb shell input keyevent KEYCODE_BACK; sleep 1
-tap_desc "Sleep" && shot g10-sleep
-adb shell input keyevent KEYCODE_BACK; sleep 1
-tap_desc "Every page smelled" partial long && shot g11-paragraph-menu
-adb shell input keyevent KEYCODE_BACK; sleep 1
-tap_desc "Read aloud" && shot g12-reading-aloud 6
-tap_desc "Read aloud"; sleep 1
-tap_desc "More" && shot g13-reader-more
-adb shell input keyevent KEYCODE_BACK; sleep 1
-adb shell input keyevent KEYCODE_BACK; sleep 2
-tap_desc "Sample Audiobook" && shot g14-player 4
-tap_desc "Sleep" partial && shot g15-player-sleep
-adb shell input keyevent KEYCODE_BACK; sleep 1
-tap_desc "Speed" partial; tap_desc "1.00×" partial && shot g16-speed
-adb shell input keyevent KEYCODE_BACK; sleep 1
-adb shell input keyevent KEYCODE_BACK; sleep 2
-tap_desc "sample" partial && shot g17-comic 3
-adb shell input keyevent KEYCODE_BACK; sleep 2
+relaunch; shot 90-library 1
+relaunch; tap_desc "Add books" && shot g01-add-menu && tap_desc "From Dropbox…" && shot g02-dropbox 3
+relaunch; tap_desc "More" && shot g03-more-menu && tap_desc "Voices" && shot g04-voices 8
+relaunch; tap_desc "More" && sleep 1 && tap_desc "Settings" && shot g05-settings 3 && \
+  for i in 1 2 3 4 5 6; do adb shell input swipe $((W/2)) $((HH*3/4)) $((W/2)) $((HH/4)) 500; shot g05-settings-$i 1; done
+relaunch; tap_desc "More" && sleep 1 && tap_desc "Show as list" && shot g06-list && tap_desc "More" && sleep 1 && tap_desc "Show as grid"
+relaunch; tap_desc "The Quiet Night (EPUB)" partial && shot g07-reader 4 && {
+  tap_desc "Appearance" && shot g08-appearance; adb shell input keyevent KEYCODE_BACK; sleep 1
+  tap_desc "Contents" && shot g09-contents; adb shell input keyevent KEYCODE_BACK; sleep 1
+  tap_desc "Sleep" && shot g10-sleep; adb shell input keyevent KEYCODE_BACK; sleep 1
+  tap_desc "Every page smelled" partial long && shot g11-paragraph-menu; adb shell input keyevent KEYCODE_BACK; sleep 1
+  tap_desc "Read aloud" && shot g12-reading-aloud 6; tap_desc "Read aloud"; sleep 1
+  tap_desc "More" && shot g13-reader-more; }
+relaunch; tap_desc "Sample Audiobook" && shot g14-player 4 && {
+  tap_desc "Sleep" partial && shot g15-player-sleep; adb shell input keyevent KEYCODE_BACK; sleep 1
+  tap_desc "1.00×" partial && shot g16-speed; adb shell input keyevent KEYCODE_BACK; sleep 1
+  tap_desc "Chapters" && shot g18-parts; }
+relaunch; tap_desc "CBZ" partial && shot g17-comic 3
+relaunch; tap_desc "More" && sleep 1 && tap_desc "Settings" && sleep 2 && for i in 1 2 3 4 5 6 7 8; do adb shell input swipe $((W/2)) $((HH*3/4)) $((W/2)) $((HH/4)) 500; sleep 0.5; done && shot g19-settings-end 1
 adb shell cmd notification list > $O/notifications.txt 2>&1 || true
 adb shell dumpsys media_session > $O/media_session.txt 2>&1 || true
 adb logcat -d > $O/logcat.txt

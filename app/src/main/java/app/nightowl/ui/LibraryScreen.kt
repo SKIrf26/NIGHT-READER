@@ -66,6 +66,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -185,7 +187,8 @@ fun LibraryScreen(nav: NavController) {
         },
         floatingActionButton = {
             Box {
-                ExtendedFloatingActionButton(onClick = { addMenu = true }, icon = { Icon(Icons.Default.Add, null) }, text = { Text("Add") })
+                ExtendedFloatingActionButton(onClick = { addMenu = true }, icon = { Icon(Icons.Default.Add, null) }, text = { Text("Add") },
+                    modifier = Modifier.semantics { contentDescription = "Add books" })
                 DropdownMenu(addMenu, { addMenu = false }) {
                     DropdownMenuItem(text = { Text("Books or audio files…") }, leadingIcon = { Icon(Icons.Default.NoteAdd, null) },
                         onClick = { addMenu = false; pickFiles.launch(arrayOf("*/*")) })
