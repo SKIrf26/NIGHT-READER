@@ -14,22 +14,25 @@ adb shell am start -W -n $PKG/app.nightowl.MainActivity
 sleep 6
 adb exec-out screencap -p > $O/00-launch.png
 
-tap_desc() {  # tap the first UI element whose content-desc matches $1
+tap_desc() {  # tap the first UI element whose content-desc or text matches $1 (exact), or contains it with $2=partial
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
   adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1
-  b=$(python3 - "$1" <<'PY'
-import re,sys
+  b=$(python3 - "$1" "${2:-exact}" "${3:-tap}" <<'PY'
+import re,sys,html
 x=open('/tmp/ui.xml',encoding='utf-8').read()
+want, mode = sys.argv[1], sys.argv[2]
 for m in re.finditer(r'<node [^>]*>', x):
     n=m.group(0)
-    if f'content-desc="{sys.argv[1]}"' in n:
+    vals=[html.unescape(v) for v in re.findall(r'(?:content-desc|text)="([^"]*)"', n)]
+    if any((v==want) if mode=='exact' else (want in v) for v in vals):
         a=list(map(int,re.findall(r'\d+',re.search(r'bounds="([^"]+)"',n).group(1))))
         print((a[0]+a[2])//2,(a[1]+a[3])//2); break
 PY
 )
-  [ -n "$b" ] && adb shell input tap $b && return 0
-  echo "no element $1"; return 1
+  if [ -z "$b" ]; then echo "no element $1"; return 1; fi
+  if [ "${3:-tap}" = "long" ]; then adb shell input swipe $b $b 900; else adb shell input tap $b; fi
 }
+shot() { sleep ${2:-2}; adb exec-out screencap -p > "$O/$1.png"; }
 
 n=1
 for f in sample.epub sample.pdf sample.mobi sample.fb2 sample.docx sample.html sample.md sample.rtf sample.txt sample.cbz audiobook.zip; do
@@ -55,13 +58,42 @@ for f in sample.epub sample.pdf sample.mobi sample.fb2 sample.docx sample.html s
   n=$((n+1))
 done
 adb shell am start -W -n $PKG/app.nightowl.MainActivity
-sleep 3
-adb exec-out screencap -p > $O/90-library.png
-tap_desc "Voices" ; sleep 8
-adb exec-out screencap -p > $O/91-voices.png
+shot 90-library 3
+# --- extra screens for the user guide ---
+H=$(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1); W=${H%x*}; HH=${H#*x}
+tap_desc "Add" && shot g01-add-menu
+tap_desc "From Dropbox…" && shot g02-dropbox 3
 adb shell input keyevent KEYCODE_BACK; sleep 2
-tap_desc "Settings" ; sleep 3
-adb exec-out screencap -p > $O/92-settings.png
+tap_desc "More" && shot g03-more-menu
+tap_desc "Voices" && shot g04-voices 8
+adb shell input keyevent KEYCODE_BACK; sleep 2
+tap_desc "More" && sleep 1 && tap_desc "Settings" && shot g05-settings 3
+for i in 1 2 3 4 5; do adb shell input swipe $((W/2)) $((HH*3/4)) $((W/2)) $((HH/4)) 400; shot g05-settings-$i 1; done
+adb shell input keyevent KEYCODE_BACK; sleep 2
+tap_desc "More" && sleep 1 && tap_desc "Show as list" && shot g06-list
+tap_desc "More" && sleep 1 && tap_desc "Show as grid"; sleep 1
+tap_desc "The Quiet Night (EPUB)" && shot g07-reader 4
+tap_desc "Appearance" && shot g08-appearance
+adb shell input keyevent KEYCODE_BACK; sleep 1
+tap_desc "Contents" && shot g09-contents
+adb shell input keyevent KEYCODE_BACK; sleep 1
+tap_desc "Sleep" && shot g10-sleep
+adb shell input keyevent KEYCODE_BACK; sleep 1
+tap_desc "Every page smelled" partial long && shot g11-paragraph-menu
+adb shell input keyevent KEYCODE_BACK; sleep 1
+tap_desc "Read aloud" && shot g12-reading-aloud 6
+tap_desc "Read aloud"; sleep 1
+tap_desc "More" && shot g13-reader-more
+adb shell input keyevent KEYCODE_BACK; sleep 1
+adb shell input keyevent KEYCODE_BACK; sleep 2
+tap_desc "Sample Audiobook" && shot g14-player 4
+tap_desc "Sleep" partial && shot g15-player-sleep
+adb shell input keyevent KEYCODE_BACK; sleep 1
+tap_desc "Speed" partial; tap_desc "1.00×" partial && shot g16-speed
+adb shell input keyevent KEYCODE_BACK; sleep 1
+adb shell input keyevent KEYCODE_BACK; sleep 2
+tap_desc "sample" partial && shot g17-comic 3
+adb shell input keyevent KEYCODE_BACK; sleep 2
 adb shell cmd notification list > $O/notifications.txt 2>&1 || true
 adb shell dumpsys media_session > $O/media_session.txt 2>&1 || true
 adb logcat -d > $O/logcat.txt
