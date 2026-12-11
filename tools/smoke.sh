@@ -33,7 +33,7 @@ for m in re.finditer(r'<node [^>]*>', x):
         print((a[0]+a[2])//2,(a[1]+a[3])//2); break
 PY
 )
-  if [ -z "$b" ]; then echo "no element $1"; return 1; fi
+  if [ -z "$b" ]; then echo "no element $1"; cp /tmp/ui.xml "$O/ui-fail-$(echo "$1" | tr -cd "A-Za-z0-9").xml"; grep -o "text=\"[^\"]*\"\|content-desc=\"[^\"]*\"" /tmp/ui.xml | grep -v "=\"\"" | head -15; return 1; fi
   if [ "${3:-tap}" = "long" ]; then adb shell input swipe $b $b 900; else adb shell input tap $b; fi
 }
 shot() { sleep ${2:-2}; adb exec-out screencap -p > "$O/$1.png"; }
