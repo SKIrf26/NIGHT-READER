@@ -108,6 +108,9 @@ fun AppRoot() {
         LaunchedEffect(Unit) {
             UiEvents.openNowPlaying.collect { PlaybackHub.currentBookId?.let { nav.navigate(routeFor(it)) } }
         }
+        val snack = remember { androidx.compose.material3.SnackbarHostState() }
+        LaunchedEffect(Unit) { UiEvents.snackbar.collect { snack.showSnackbar(it, withDismissAction = true) } }
+        Box(Modifier.fillMaxSize()) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             NavHost(nav, startDestination = "library") {
                 composable("library") { LibraryScreen(nav) }
@@ -119,6 +122,8 @@ fun AppRoot() {
                 composable("settings") { SettingsScreen(nav) }
                 composable("dropbox") { DropboxScreen(nav) }
             }
+        }
+        androidx.compose.material3.SnackbarHost(snack, Modifier.align(Alignment.BottomCenter).padding(bottom = 96.dp))
         }
     }
 }

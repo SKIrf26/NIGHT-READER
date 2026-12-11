@@ -100,6 +100,14 @@ fun DropboxScreen(nav: NavController) {
         TopAppBar(
             title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
             navigationIcon = { IconButton(onClick = { goUp() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
+            actions = {
+                if (account != null && DropboxClient.configured) TextButton(onClick = {
+                    val folder = here.path.ifBlank { "/" }
+                    app.nightowl.core.data.Prefs.update { it.copy(autoImport = true, autoDropbox = true, autoDropboxPath = folder) }
+                    UiEvents.snackbar.tryEmit("Auto-import will watch ${if (folder == "/") "your whole Dropbox" else folder}. Checking now…")
+                    scope.launch { app.nightowl.importer.AutoImport.checkNow(manual = true) }
+                }) { Text("Auto-import this folder") }
+            },
         )
     }) { pad ->
         Column(Modifier.padding(pad).fillMaxSize()) {

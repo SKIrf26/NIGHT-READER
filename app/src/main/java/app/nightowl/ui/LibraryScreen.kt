@@ -102,8 +102,7 @@ fun LibraryScreen(nav: NavController) {
     var menuFor by remember { mutableStateOf<Book?>(null) }
     var confirmDelete by remember { mutableStateOf<Book?>(null) }
 
-    LaunchedEffect(Unit) { UiEvents.snackbar.collect { snack.showSnackbar(it) } }
-    LaunchedEffect(transfer) { transfer?.let { snack.showSnackbar(it) } }
+    LaunchedEffect(transfer) { transfer?.let { UiEvents.snackbar.tryEmit(it) } }
 
     fun runImport(block: suspend () -> app.nightowl.importer.ImportResult) {
         scope.launch {
@@ -200,7 +199,6 @@ fun LibraryScreen(nav: NavController) {
             }
         },
         bottomBar = { MiniPlayer { PlaybackHub.currentBookId?.let { nav.navigate(routeFor(it)) } } },
-        snackbarHost = { SnackbarHost(snack) },
     ) { pad ->
         Column(Modifier.padding(pad).fillMaxSize()) {
             if (importing) LinearProgressIndicator(Modifier.fillMaxWidth())

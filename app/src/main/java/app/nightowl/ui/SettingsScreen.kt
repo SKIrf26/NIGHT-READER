@@ -111,7 +111,7 @@ fun SettingsScreen(nav: NavController) {
                 "to another app never stops it.", style = MaterialTheme.typography.bodySmall)
 
             Section("Auto-import")
-            AutoImportSettings()
+            AutoImportSettings(onChooseDropboxFolder = { nav.navigate("dropbox") })
 
             Section("Dropbox")
             Text("Add books from Dropbox (Library → Add → From Dropbox). Books added that way remember where you left off " +

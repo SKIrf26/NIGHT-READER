@@ -36,7 +36,7 @@ import app.nightowl.importer.AutoImport
 import kotlinx.coroutines.launch
 
 @Composable
-fun AutoImportSettings() {
+fun AutoImportSettings(onChooseDropboxFolder: () -> Unit = {}) {
     val s by Prefs.settings.collectAsStateWithLifecycle()
     val account by DropboxClient.account.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
@@ -81,11 +81,12 @@ fun AutoImportSettings() {
                     Switch(s.autoDropbox, { v -> Prefs.update { it.copy(autoDropbox = v) } })
                 }
                 if (s.autoDropbox) {
-                    OutlinedTextField(path, { path = it }, singleLine = true, label = { Text("Dropbox folder") },
+                    OutlinedTextField(path, { v ->
+                        path = v
+                        Prefs.update { it.copy(autoDropboxPath = "/" + v.trim().trim('/')) } // saved as you type
+                    }, singleLine = true, label = { Text("Dropbox folder (/ = whole Dropbox)") },
                         modifier = Modifier.fillMaxWidth())
-                    if (path != s.autoDropboxPath) TextButton(onClick = {
-                        Prefs.update { it.copy(autoDropboxPath = "/" + path.trim().trim('/')) }
-                    }) { Text("Save folder") }
+                    TextButton(onClick = onChooseDropboxFolder) { Text("Choose the folder in Dropbox…") }
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text("Stream audiobooks (off = download them)", Modifier.weight(1f))
                         Switch(s.autoDropboxStream, { v -> Prefs.update { it.copy(autoDropboxStream = v) } })

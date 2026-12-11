@@ -80,9 +80,9 @@ object AutoImport {
             val names = added.take(3).joinToString(", ") { "“${it.title}”" } + if (added.size > 3) " and ${added.size - 3} more" else ""
             UiEvents.snackbar.tryEmit("Added ${added.size} new book${if (added.size == 1) "" else "s"}: $names")
         } else if (manual) {
-            UiEvents.snackbar.tryEmit(if (errors.isEmpty()) "No new books found" else errors.first())
+            UiEvents.snackbar.tryEmit(if (errors.isEmpty()) "No new books found. ${lastSummary}".trim() else errors.first())
         }
-        if (errors.isNotEmpty() && added.isNotEmpty()) UiEvents.snackbar.tryEmit(errors.take(2).joinToString("\n"))
+        if (errors.isNotEmpty() && (added.isNotEmpty() || !manual)) UiEvents.snackbar.tryEmit(errors.take(2).joinToString("\n"))
         added.size
     }
 
@@ -140,11 +140,22 @@ object AutoImport {
 
     // ------------------------------------------------------------------ Dropbox inbox
 
+    @Volatile private var lastSummary = ""
+
+    /** Marks an item done once it imports, or after it has failed twice (so a bad file doesn't nag forever). */
+    private fun settle(seen: MutableSet<String>, key: String, ok: Boolean) {
+        if (ok || "retry:$key" in seen) seen.add(key) else seen.add("retry:$key")
+    }
+
     private suspend fun scanDropbox(path: String, stream: Boolean, seen: MutableSet<String>,
                                     added: MutableList<Book>, errors: MutableList<String>) {
-        val clean = "/" + path.trim().trim('/')
-        DropboxClient.createFolder(clean)
+        val trimmed = path.trim().trim('/')
+        val clean = if (trimmed.isEmpty()) "" else "/$trimmed"   // "" = the whole Dropbox
+        if (clean.isNotEmpty()) DropboxClient.createFolder(clean)
         val all = DropboxClient.listRecursive(clean)
+        val usable = all.count { !it.folder && it.name.substringAfterLast('.', "").lowercase().let { e ->
+            e in Formats.ebook || e in Formats.comic || e in Formats.audio } }
+        lastSummary = "Dropbox folder ${clean.ifEmpty { "(whole Dropbox)" }}: $usable book or audio file${if (usable == 1) "" else "s"} found, all already in your library."
         val inLibrary = Library.books.value.mapNotNull { it.cloudKey }.toHashSet()
         fun ext(e: DbxEntry) = e.name.lowercase().let { n -> if (n.endsWith(".fb2.zip")) "fb2.zip" else n.substringAfterLast('.', "") }
         fun parentOf(e: DbxEntry) = e.path.substringBeforeLast('/', "")
@@ -157,31 +168,30 @@ object AutoImport {
                 val folder = all.firstOrNull { it.folder && it.path.equals(parent, ignoreCase = true) } ?: return@forEach
                 val key = "dropbox:${folder.id}"
                 if ("dbx:${folder.id}" in seen || key in inLibrary) return@forEach
-                seen.add("dbx:${folder.id}")
                 val siblings = files.filter { parentOf(it).equals(parent, ignoreCase = true) }
                 runCatching {
                     val r = if (stream) DropboxSync.streamAudio(folder.name, key, audio, siblings)
                             else DropboxSync.importAudioFolder(folder, siblings)
                     added.addAll(r.added); errors.addAll(r.errors)
-                }.onFailure { errors.add("${folder.name}: ${it.message ?: "couldn't be added"}") }
+                    settle(seen, "dbx:${folder.id}", r.added.isNotEmpty())
+                }.onFailure { settle(seen, "dbx:${folder.id}", false); errors.add("${folder.name}: ${it.message ?: "couldn't be added"}") }
             } else audio.forEach { f ->
                 val key = "dropbox:${f.id}"
                 if ("dbx:${f.id}" in seen || key in inLibrary) return@forEach
-                seen.add("dbx:${f.id}")
                 runCatching {
                     val r = if (stream) DropboxSync.streamAudio(f.name.substringBeforeLast('.'), key, listOf(f), files)
                             else DropboxSync.importFile(f)
                     added.addAll(r.added); errors.addAll(r.errors)
-                }.onFailure { errors.add("${f.name}: ${it.message ?: "couldn't be added"}") }
+                    settle(seen, "dbx:${f.id}", r.added.isNotEmpty())
+                }.onFailure { settle(seen, "dbx:${f.id}", false) }.onFailure { errors.add("${f.name}: ${it.message ?: "couldn't be added"}") }
             }
         }
         // Ebooks and comics
         files.filter { ext(it) in Formats.ebook || ext(it) in Formats.comic || ext(it) == "fb2.zip" }.forEach { f ->
             if ("dbx:${f.id}" in seen || "dropbox:${f.id}" in inLibrary) return@forEach
-            seen.add("dbx:${f.id}")
             runCatching { DropboxSync.importFile(f) }
-                .onSuccess { added.addAll(it.added); errors.addAll(it.errors) }
-                .onFailure { errors.add("${f.name}: ${it.message ?: "couldn't be added"}") }
+                .onSuccess { added.addAll(it.added); errors.addAll(it.errors); settle(seen, "dbx:${f.id}", it.added.isNotEmpty()) }
+                .onFailure { settle(seen, "dbx:${f.id}", false); errors.add("${f.name}: ${it.message ?: "couldn't be added"}") }
         }
     }
 
