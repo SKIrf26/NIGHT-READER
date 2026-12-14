@@ -61,6 +61,12 @@ data class Settings(
     val captionsOn: Boolean = false,
     val captionSize: Int = 1,                    // 0 small, 1 medium, 2 large
     val captionLift: Int = 0,                    // dp the caption box was dragged up from its default spot
+    // KOReader sync (open "kosync" protocol, works with KOReader, Readest and self-hosted servers)
+    val koOn: Boolean = false,
+    val koServer: String = "https://sync.koreader.rocks",
+    val koUser: String = "",
+    val koKey: String = "",                      // MD5 of the password, as the protocol expects
+    val deviceId: String = "",
 )
 
 object Prefs {
@@ -102,6 +108,7 @@ object Prefs {
         put("autoDbxPath", s.autoDropboxPath); put("autoDbxStream", s.autoDropboxStream)
         put("style", s.appStyle); put("keepPlaying", s.keepPlayingAfterClose); put("smooth", s.smoothSpeech)
         put("cc", s.captionsOn); put("ccSize", s.captionSize); put("ccLift", s.captionLift)
+        put("koOn", s.koOn); put("koServer", s.koServer); put("koUser", s.koUser); put("koKey", s.koKey); put("devId", s.deviceId)
     }
 
     private fun decode(o: JSONObject): Settings {
@@ -153,6 +160,11 @@ object Prefs {
             captionsOn = o.optBoolean("cc", d.captionsOn),
             captionSize = o.optInt("ccSize", d.captionSize),
             captionLift = o.optInt("ccLift", d.captionLift),
+            koOn = o.optBoolean("koOn", d.koOn),
+            koServer = o.optString("koServer", d.koServer),
+            koUser = o.optString("koUser", d.koUser),
+            koKey = o.optString("koKey", d.koKey),
+            deviceId = o.optString("devId", d.deviceId),
         )
     }
 }

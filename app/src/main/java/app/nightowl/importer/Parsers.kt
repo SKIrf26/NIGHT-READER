@@ -28,6 +28,8 @@ class Parsed(
     val coverBitmap: Bitmap? = null,
     /** EPUB 3 Media Overlay narration: zip paths of the audio files, and the clips linking them to the text. */
     val narration: Narration? = null,
+    /** EPUB only: a KOReader xpointer for every paragraph, so KOReader sync lands on the same paragraph. */
+    val xpointers: List<List<String>>? = null,
 )
 
 class Narration(val audio: List<String>, val clips: List<SyncMap.Clip>)
@@ -113,6 +115,7 @@ object EpubParser {
         }
 
         val chapters = ArrayList<Chapter>()
+        val xps = ArrayList<List<String>>()
         var pendingTitle: String? = null
         opf.getElementsByTag("itemref").forEachIndexed { i, ref ->
             if (ref.attr("linear") == "no") return@forEachIndexed
@@ -122,6 +125,8 @@ object EpubParser {
             val page = Jsoup.parse(html)
             val keep = if (item.overlay.isNotEmpty()) page.clone() else null
             val blocks = TextUtil.blocks(page.body())
+            val frag = "/body/DocFragment[${i + 1}]/body"
+            val blockXp = blocks.map { b -> TextUtil.xpath(b.node).let { if (it.isEmpty()) frag else "$frag/$it" } }
             val tocTitle = tocTitles[item.href]
             if (blocks.isEmpty()) { if (tocTitle != null) pendingTitle = tocTitle; return@forEachIndexed }
             val heading = blocks.firstOrNull { it.heading in 1..3 }?.text
@@ -132,9 +137,11 @@ object EpubParser {
                 val last = chapters.removeAt(chapters.size - 1)
                 if (keep != null) placed.add(Placed(item, chapters.size, last.paragraphs.size, keep))
                 chapters.add(Chapter(last.title, last.paragraphs + blocks.map { it.text }))
+                xps.add(xps.removeAt(xps.size - 1) + blockXp)
             } else {
                 if (keep != null) placed.add(Placed(item, chapters.size, 0, keep))
                 chapters.add(Chapter(t, blocks.map { it.text }))
+                xps.add(blockXp)
             }
         }
 
@@ -192,7 +199,7 @@ object EpubParser {
             ?: manifest.entries.firstOrNull { it.key.contains("cover", true) && it.value.type.startsWith("image") }?.value
             ?: manifest.values.firstOrNull { it.type.startsWith("image") && it.href.contains("cover", true) }
         val cover = coverItem?.let { zip.bytes(it.href) }
-        Parsed(title, author, chapters, cover, narration = narration)
+        Parsed(title, author, chapters, cover, narration = narration, xpointers = xps)
     }
 }
 

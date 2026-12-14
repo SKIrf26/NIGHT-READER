@@ -16,7 +16,7 @@ import java.nio.charset.CharacterCodingException
 import java.nio.charset.CodingErrorAction
 
 /** A block of text with an optional heading level (1..6, 0 = body text). */
-data class Block(val text: String, val heading: Int = 0)
+data class Block(val text: String, val heading: Int = 0, val node: Element? = null)
 
 object TextUtil {
     private val ws = Regex("[\\s\\u00A0\\u200B]+")
@@ -34,9 +34,10 @@ object TextUtil {
         val out = ArrayList<Block>()
         val sb = StringBuilder()
         var level = 0
+        val open = ArrayList<Element>()
         fun flush() {
             val t = clean(sb.toString())
-            if (t.isNotEmpty()) out.add(Block(t, level))
+            if (t.isNotEmpty()) out.add(Block(t, level, open.lastOrNull()))
             sb.setLength(0)
             level = 0
         }
@@ -50,6 +51,7 @@ object TextUtil {
                             n == "br" -> sb.append(' ')
                             n in blockTags -> {
                                 flush()
+                                open.add(node)
                                 if (n.length == 2 && n[0] == 'h' && n[1].isDigit()) level = n[1].digitToInt()
                             }
                             n == "img" -> {
@@ -67,11 +69,26 @@ object TextUtil {
                     val keep = if (n.length == 2 && n[0] == 'h' && n[1].isDigit()) n[1].digitToInt() else level
                     level = keep
                     flush()
+                    if (open.isNotEmpty() && open.last() === node) open.removeAt(open.size - 1)
                 }
             }
         }, root)
         flush()
         return out
+    }
+
+    /** KOReader-style path of an element below <body>, e.g. "div/p[3]" (index only when siblings share the name). */
+    fun xpath(el: Element?): String {
+        val parts = ArrayList<String>()
+        var e: Element? = el
+        while (e != null && e.normalName() != "body" && e.normalName() != "#root") {
+            val parent = e.parent()
+            val name = e.normalName()
+            val same = parent?.children()?.filter { it.normalName() == name } ?: listOf(e)
+            parts.add(if (same.size > 1) "$name[${same.indexOf(e) + 1}]" else name)
+            e = parent
+        }
+        return parts.asReversed().joinToString("/")
     }
 
     /** Splits blocks into chapters at h1/h2 (or h3 if no larger headings exist). */

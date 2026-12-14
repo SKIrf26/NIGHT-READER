@@ -50,6 +50,9 @@ class NarrationTest {
         val away = n.clips[3]
         assertEquals("Then it flew away.", paras[away.paragraph].substring(away.start, away.end))
 
+        assertEquals(listOf("/body/DocFragment[1]/body/h1", "/body/DocFragment[1]/body/p[1]", "/body/DocFragment[1]/body/p[2]"),
+            p.xpointers!![0])
+
         val m = SyncMap(n.clips)
         assertEquals(owl, m.atAudio(0, 3500))
         assertEquals(away, m.atText(away.chapter, away.paragraph, 0))

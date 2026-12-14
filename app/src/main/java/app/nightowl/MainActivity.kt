@@ -77,12 +77,14 @@ class MainActivity : AppCompatActivity() {
     override fun onStart() {
         super.onStart()
         app.nightowl.dropbox.DropboxSync.syncSoon()
+        app.nightowl.sync.KoSync.pullRecentSoon()
         app.nightowl.importer.AutoImport.runIfEnabled()
     }
 
     override fun onStop() {
         super.onStop()
         app.nightowl.dropbox.DropboxSync.syncSoon()
+        app.nightowl.sync.KoSync.pushSoon()
     }
 
     /** Backed out of the app (not just switched away or screen off): stop reading unless asked not to. */

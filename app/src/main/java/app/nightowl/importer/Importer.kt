@@ -118,6 +118,9 @@ object Importer {
             val cover = TextUtil.saveCover(parsed.cover, dir) ?: parsed.coverBitmap?.let { TextUtil.saveBitmap(it, dir) }
             val content = BookContent(parsed.chapters)
             Library.saveContent(id, content)
+            parsed.xpointers?.let { xp ->
+                runCatching { File(dir, "xp.json").writeText(org.json.JSONArray(xp.map { org.json.JSONArray(it) }).toString()) }
+            }
             val book = Book(
                 id = id,
                 title = parsed.title?.takeIf { it.isNotBlank() }?.trim() ?: name.substringBeforeLast('.'),

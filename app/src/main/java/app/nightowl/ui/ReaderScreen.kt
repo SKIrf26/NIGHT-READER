@@ -142,6 +142,7 @@ fun ReaderScreen(nav: NavController, id: String) {
 
     // Prepare the voice for this book (doesn't start playing)
     LaunchedEffect(id) { if (PlaybackHub.currentBookId != id) PlaybackHub.open(id) }
+    LaunchedEffect(id) { app.nightowl.sync.KoSync.pullSoon(id) }
 
     // Keep screen on while reading, if enabled
     DisposableEffect(s.keepScreenOn) {

@@ -131,6 +131,12 @@ fun SettingsScreen(nav: NavController) {
             Toggle("Sync reading position through Dropbox", s.dropboxSync) { v -> set { it.copy(dropboxSync = v) } }
             DropboxSettingsSection()
 
+            Section("Sync with KOReader & other apps")
+            KoSyncSettings()
+
+            Section("Ebook ⇄ audiobook switching")
+            SpeechModelSettings()
+
             Section("Wear OS")
             Text("Your phone's playback appears automatically on a paired watch. Install Night Reader on the watch " +
                 "(from the Play Store on the watch) for a full remote with sleep timer, and to listen without your phone " +

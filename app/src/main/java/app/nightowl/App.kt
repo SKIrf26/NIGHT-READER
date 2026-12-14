@@ -14,6 +14,7 @@ class App : Application() {
         PlaybackHub.init(this)
         WearSync.init(this)
         app.nightowl.dropbox.DropboxSync.init(this)
+        app.nightowl.sync.KoSync.init(this)
         app.nightowl.importer.AutoImport.init(this)
     }
 }
