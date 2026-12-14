@@ -44,6 +44,7 @@ data class Settings(
     val keepScreenOn: Boolean = true,
     val followTts: Boolean = true,
     val volumeKeysTurnPages: Boolean = false,
+    val pageMode: Boolean = true,        // turn pages (swipe / tap the edges) instead of one long scroll
     val librarySort: String = "recent",
     val libraryGrid: Boolean = true,
     val dropboxSync: Boolean = true,
@@ -102,7 +103,7 @@ object Prefs {
         put("rewindSleep", s.rewindAfterSleepSec)
         put("theme", s.theme); put("fontSize", s.fontSize); put("font", s.fontFamily)
         put("lineHeight", s.lineHeight.toDouble()); put("margin", s.margin); put("justify", s.justify)
-        put("screenOn", s.keepScreenOn); put("follow", s.followTts); put("volKeys", s.volumeKeysTurnPages)
+        put("screenOn", s.keepScreenOn); put("follow", s.followTts); put("volKeys", s.volumeKeysTurnPages); put("pages", s.pageMode)
         put("sort", s.librarySort); put("grid", s.libraryGrid); put("dbxSync", s.dropboxSync)
         put("auto", s.autoImport); put("autoFolders", JSONArray(s.autoFolders)); put("autoDbx", s.autoDropbox)
         put("autoDbxPath", s.autoDropboxPath); put("autoDbxStream", s.autoDropboxStream)
@@ -146,6 +147,7 @@ object Prefs {
             keepScreenOn = o.optBoolean("screenOn", d.keepScreenOn),
             followTts = o.optBoolean("follow", d.followTts),
             volumeKeysTurnPages = o.optBoolean("volKeys", d.volumeKeysTurnPages),
+            pageMode = o.optBoolean("pages", d.pageMode),
             librarySort = o.optString("sort", d.librarySort),
             libraryGrid = o.optBoolean("grid", d.libraryGrid),
             dropboxSync = o.optBoolean("dbxSync", d.dropboxSync),

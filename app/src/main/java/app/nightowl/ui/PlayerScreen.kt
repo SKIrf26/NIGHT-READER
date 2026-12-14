@@ -242,15 +242,31 @@ fun ComicScreen(nav: NavController, id: String) {
     val content by produceState<BookContent?>(null, id) { value = withContext(Dispatchers.IO) { Library.loadContent(id) } }
     val pages = content?.pages ?: emptyList()
     if (book == null || pages.isEmpty()) { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("Opening…") }; return }
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
-    val pager = rememberPagerState(initialPage = book.position.chapter.coerceIn(0, pages.size - 1)) { pages.size }
-    var controls by remember { mutableStateOf(true) }
-    var rtl by remember { mutableStateOf(book.format.contains("RTL")) }
-    LaunchedEffect(pager.currentPage) {
-        val p = pager.currentPage
+    PagedImages(nav, book.title, pages.size, book.position.chapter, load = { i -> decodePage(pages[i]) }) { p ->
         Library.update(id) { it.copy(position = it.position.copy(chapter = p), progress = (p + 1f) / pages.size,
             finished = it.finished || p == pages.size - 1, lastOpenedAt = System.currentTimeMillis()) }
     }
+}
+
+private suspend fun decodePage(path: String): Bitmap? = withContext(Dispatchers.IO) {
+    runCatching {
+        val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(path, o)
+        var sample = 1
+        while (o.outHeight / sample > 3000 || o.outWidth / sample > 2000) sample *= 2
+        BitmapFactory.decodeFile(path, BitmapFactory.Options().apply { inSampleSize = sample })
+    }.getOrNull()
+}
+
+/** Full-screen pages (comics, PDF pages): swipe or tap the sides to turn, tap the middle for controls, pinch to zoom. */
+@Composable
+fun PagedImages(nav: NavController, title: String, count: Int, start: Int, load: suspend (Int) -> Bitmap?, onPage: (Int) -> Unit) {
+    val pages = List(count) { it }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val pager = rememberPagerState(initialPage = start.coerceIn(0, (count - 1).coerceAtLeast(0))) { count }
+    var controls by remember { mutableStateOf(true) }
+    var rtl by remember { mutableStateOf(false) }
+    LaunchedEffect(pager.currentPage) { onPage(pager.currentPage) }
     LaunchedEffect(Unit) { kotlinx.coroutines.delay(2500); controls = false }
     fun go(delta: Int) {
         val t = (pager.currentPage + delta).coerceIn(0, pages.size - 1)
@@ -265,7 +281,7 @@ fun ComicScreen(nav: NavController, id: String) {
                 androidx.compose.runtime.CompositionLocalProvider(
                     androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr
                 ) {
-                    ComicPage(pages[i], onTapZone = { zone ->
+                    ComicPage(i, load, onTapZone = { zone ->
                         when (zone) {
                             0 -> go(if (rtl) 1 else -1)
                             2 -> go(if (rtl) -1 else 1)
@@ -279,7 +295,7 @@ fun ComicScreen(nav: NavController, id: String) {
             Row(Modifier.fillMaxWidth().align(Alignment.TopStart).background(Color(0xCC000000)).statusBarsPadding()
                 .padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { nav.popBackStack() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = Color.White) }
-                Text(book.title, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                Text(title, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                 androidx.compose.material3.TextButton(onClick = { rtl = !rtl }) {
                     Text(if (rtl) "Right to left" else "Left to right", color = MoonGold)
                 }
@@ -307,18 +323,8 @@ fun ComicScreen(nav: NavController, id: String) {
  * two fingers zoom; taps on the left/middle/right third are reported as zones 0/1/2.
  */
 @Composable
-private fun ComicPage(path: String, onTapZone: (Int) -> Unit) {
-    val bmp by produceState<Bitmap?>(null, path) {
-        value = withContext(Dispatchers.IO) {
-            runCatching {
-                val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                BitmapFactory.decodeFile(path, o)
-                var sample = 1
-                while (o.outHeight / sample > 3000 || o.outWidth / sample > 2000) sample *= 2
-                BitmapFactory.decodeFile(path, BitmapFactory.Options().apply { inSampleSize = sample })
-            }.getOrNull()
-        }
-    }
+private fun ComicPage(index: Int, load: suspend (Int) -> Bitmap?, onTapZone: (Int) -> Unit) {
+    val bmp by produceState<Bitmap?>(null, index) { value = load(index) }
     var scale by remember { mutableFloatStateOf(1f) }
     var ox by remember { mutableFloatStateOf(0f) }
     var oy by remember { mutableFloatStateOf(0f) }
@@ -371,19 +377,10 @@ fun PdfPagesScreen(nav: NavController, id: String) {
     val file = File(Library.bookDir(id), "book.pdf")
     val holder = remember(id) { PdfHolder(file) }
     androidx.compose.runtime.DisposableEffect(id) { onDispose { holder.close() } }
-    Scaffold(topBar = {
-        TopAppBar(title = { Text("PDF pages") },
-            navigationIcon = { IconButton(onClick = { nav.popBackStack() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } })
-    }) { pad ->
-        LazyColumn(Modifier.padding(pad).fillMaxSize().background(Color.DarkGray)) {
-            itemsIndexed(List(holder.count) { it }) { _, i ->
-                val bmp by produceState<Bitmap?>(null, i) { value = holder.render(i, 1400) }
-                val b = bmp
-                if (b == null) Box(Modifier.fillMaxWidth().aspectRatio(0.7f))
-                else Image(b.asImageBitmap(), "Page ${i + 1}", Modifier.fillMaxWidth().padding(vertical = 4.dp), contentScale = ContentScale.FillWidth)
-            }
-        }
-    }
+    val book = Library.get(id)
+    if (holder.count == 0) { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("Couldn't open the PDF") }; return }
+    val start = remember(id) { ((book?.progress ?: 0f) * holder.count).toInt() }
+    PagedImages(nav, book?.title ?: "PDF", holder.count, start, load = { i -> holder.render(i, 1600) }) { }
 }
 
 private class PdfHolder(file: File) {

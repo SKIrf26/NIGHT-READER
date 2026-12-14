@@ -136,6 +136,12 @@ fun ReaderScreen(nav: NavController, id: String) {
     var showSpeed by remember { mutableStateOf(false) }
     var more by remember { mutableStateOf(false) }
     var pairDialog by remember { mutableStateOf(0) } // 0 none, 1 switch/pair, 2 pick
+    // page-turning mode
+    var pageTarget by remember { mutableStateOf<PageTarget?>(PageTarget(book.position.paragraph, book.position.charOffset)) }
+    var pagedPara by remember { mutableIntStateOf(book.position.paragraph) }
+    var pagedOffset by remember { mutableIntStateOf(book.position.charOffset) }
+    val turns = remember { kotlinx.coroutines.flow.MutableSharedFlow<Int>(extraBufferCapacity = 4) }
+    fun visiblePara() = if (s.pageMode) pagedPara else (listState.firstVisibleItemIndex - 1).coerceAtLeast(0)
     var makeDialog by remember { mutableStateOf(false) }
     val genState by AudiobookMaker.state.collectAsStateWithLifecycle()
     if (makeDialog) MakeAudiobookDialog(book) { makeDialog = false }
@@ -157,9 +163,10 @@ fun ReaderScreen(nav: NavController, id: String) {
     }
 
     // Volume keys page turning
-    DisposableEffect(s.volumeKeysTurnPages) {
+    DisposableEffect(s.volumeKeysTurnPages, s.pageMode) {
         if (s.volumeKeysTurnPages) KeyBus.handler = { key ->
-            scope.launch {
+            if (s.pageMode) turns.tryEmit(if (key == KeyEvent.KEYCODE_VOLUME_DOWN) 1 else -1)
+            else scope.launch {
                 val delta = listState.layoutInfo.viewportSize.height * 0.85f
                 listState.animateScrollBy(if (key == KeyEvent.KEYCODE_VOLUME_DOWN) delta else -delta)
             }
@@ -172,7 +179,11 @@ fun ReaderScreen(nav: NavController, id: String) {
     LaunchedEffect(cursor?.chapter, cursor?.paragraph, s.followTts) {
         val cur = cursor ?: return@LaunchedEffect
         if (!isThisBook || !s.followTts || !now.isPlaying) return@LaunchedEffect
-        if (cur.chapter != chapter) chapter = cur.chapter
+        if (cur.chapter != chapter) {
+            chapter = cur.chapter
+            if (s.pageMode) { pageTarget = PageTarget(cur.paragraph, cur.start); return@LaunchedEffect }
+        }
+        if (s.pageMode) return@LaunchedEffect // the paged view follows the voice itself
         val target = cur.paragraph + 1
         val visible = listState.layoutInfo.visibleItemsInfo
         if (visible.none { it.index == target } || visible.lastOrNull()?.index == target) {
@@ -184,7 +195,8 @@ fun ReaderScreen(nav: NavController, id: String) {
     DisposableEffect(id) {
         onDispose {
             if (!(PlaybackHub.now.value.isPlaying && PlaybackHub.currentBookId == id)) {
-                val p = Position(chapter = chapter, paragraph = (listState.firstVisibleItemIndex - 1).coerceAtLeast(0))
+                val p = if (s.pageMode) Position(chapter = chapter, paragraph = pagedPara, charOffset = pagedOffset)
+                        else Position(chapter = chapter, paragraph = (listState.firstVisibleItemIndex - 1).coerceAtLeast(0))
                 Library.update(id) { it.copy(position = p) }
             }
         }
@@ -192,14 +204,14 @@ fun ReaderScreen(nav: NavController, id: String) {
 
     fun goChapter(i: Int, para: Int = 0) {
         chapter = i.coerceIn(0, c.chapters.size - 1)
-        scope.launch { listState.scrollToItem(para + 1) }
+        if (s.pageMode) { pageTarget = PageTarget(para) } else scope.launch { listState.scrollToItem(para + 1) }
     }
 
     fun playPause() {
         if (isThisBook && now.isPlaying) { PlaybackHub.pause(); return }
         val cur = cursor
-        val first = (listState.firstVisibleItemIndex - 1).coerceAtLeast(0)
-        val last = (listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) - 1
+        val first = visiblePara()
+        val last = if (s.pageMode) pagedPara + 2 else (listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) - 1
         if (isThisBook && cur != null && cur.chapter == chapter && cur.paragraph in first..last) PlaybackHub.play()
         else PlaybackHub.readFrom(chapter, first)
     }
@@ -211,6 +223,47 @@ fun ReaderScreen(nav: NavController, id: String) {
         else -> readerSerif(s.appStyle)
     }
     val ch = c.chapters.getOrNull(chapter)
+
+    val paraMenuFor: @Composable (Int) -> Unit = { i ->
+        val p = ch?.paragraphs?.getOrNull(i) ?: ""
+        val hl = book.bookmarks.lastOrNull { it.highlightColor != 0 && it.position.chapter == chapter && it.position.paragraph == i }
+        DropdownMenu(paraMenu == i, { paraMenu = -1 }) {
+            DropdownMenuItem(text = { Text("▶  Read aloud from here") }, onClick = { paraMenu = -1; PlaybackHub.readFrom(chapter, i) })
+            DropdownMenuItem(text = { Text("Bookmark") }, onClick = {
+                paraMenu = -1
+                if (PlaybackHub.currentBookId != id) PlaybackHub.open(id)
+                PlaybackHub.addBookmark(label = p.take(60), at = Position(chapter, i))
+            })
+            Row(Modifier.padding(horizontal = 12.dp)) {
+                highlightColors.forEach { col ->
+                    Box(Modifier.padding(4.dp).size(30.dp).background(Color(col), CircleShape).clickable {
+                        paraMenu = -1
+                        if (PlaybackHub.currentBookId != id) PlaybackHub.open(id)
+                        PlaybackHub.addBookmark(label = p.take(60), highlight = col, at = Position(chapter, i))
+                    })
+                }
+            }
+            if (hl != null) DropdownMenuItem(text = { Text("Remove highlight") }, onClick = {
+                paraMenu = -1
+                Library.update(id) { b -> b.copy(bookmarks = b.bookmarks.filterNot { it.id == hl.id }) }
+            })
+            DropdownMenuItem(text = { Text("Copy") }, onClick = { paraMenu = -1; copy(ctx, p) })
+            DropdownMenuItem(text = { Text("Share") }, onClick = {
+                paraMenu = -1
+                ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain")
+                    .putExtra(Intent.EXTRA_TEXT, "$p\n\n— ${book.title}"), "Share"))
+            })
+            DropdownMenuItem(text = { Text("Translate / look up") }, onClick = {
+                paraMenu = -1
+                runCatching {
+                    ctx.startActivity(Intent(Intent.ACTION_PROCESS_TEXT).setType("text/plain")
+                        .putExtra(Intent.EXTRA_PROCESS_TEXT, p).putExtra(Intent.EXTRA_PROCESS_TEXT_READONLY, true))
+                }.onFailure {
+                    ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://translate.google.com/?text=" + Uri.encode(p.take(1500)))))
+                }
+            })
+        }
+    }
 
     Scaffold(
         containerColor = colors.bg,
@@ -236,7 +289,7 @@ fun ReaderScreen(nav: NavController, id: String) {
                             DropdownMenuItem(text = { Text("Add bookmark") }, leadingIcon = { Icon(Icons.Default.BookmarkAdd, null) }, onClick = {
                                 more = false
                                 if (PlaybackHub.currentBookId != id) PlaybackHub.open(id)
-                                PlaybackHub.addBookmark(at = Position(chapter, (listState.firstVisibleItemIndex - 1).coerceAtLeast(0)))
+                                PlaybackHub.addBookmark(at = Position(chapter, visiblePara()))
                                 UiEvents.snackbar.tryEmit("Bookmark added")
                             })
                             DropdownMenuItem(text = { Text("Search in book") }, leadingIcon = { Icon(Icons.Default.Search, null) },
@@ -290,7 +343,26 @@ fun ReaderScreen(nav: NavController, id: String) {
             }
         },
     ) { pad ->
-        LazyColumn(
+        if (s.pageMode) Box(Modifier.padding(pad).fillMaxSize()) {
+            PagedChapter(
+                chapterKey = chapter, paras = ch?.paragraphs ?: emptyList(), title = ch?.title ?: "",
+                hasPrev = chapter > 0, hasNext = chapter < c.chapters.size - 1,
+                fontFamily = fontFamily, fontSize = s.fontSize, lineHeight = s.lineHeight, justify = s.justify, margin = s.margin,
+                colors = colors, cursor = cursor?.takeIf { isThisBook && it.chapter == chapter },
+                follow = isThisBook && s.followTts && now.isPlaying,
+                target = pageTarget, turns = turns,
+                highlightOf = { i -> book.bookmarks.lastOrNull { it.highlightColor != 0 && it.position.chapter == chapter && it.position.paragraph == i }?.let { Color(it.highlightColor) } },
+                onTargetUsed = { pageTarget = null },
+                onVisible = { pp, off -> pagedPara = pp; pagedOffset = off },
+                onPrevChapter = { chapter -= 1; pageTarget = PageTarget(0, atEnd = true) },
+                onNextChapter = { chapter += 1; pageTarget = PageTarget(0) },
+                onMiddleTap = { chrome = !chrome },
+                onDoubleTap = { i -> PlaybackHub.readFrom(chapter, i) },
+                onLongPress = { i -> paraMenu = i },
+                footer = "${(book.progress * 100).toInt()}%",
+                menu = { i -> paraMenuFor(i) },
+            )
+        } else LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize().background(colors.bg).padding(pad),
             contentPadding = PaddingValues(horizontal = s.margin.dp, vertical = 16.dp),
@@ -339,42 +411,7 @@ fun ReaderScreen(nav: NavController, id: String) {
                             )
                             .padding(vertical = (s.fontSize * 0.45f).dp),
                     )
-                    DropdownMenu(paraMenu == i, { paraMenu = -1 }) {
-                        DropdownMenuItem(text = { Text("▶  Read aloud from here") }, onClick = { paraMenu = -1; PlaybackHub.readFrom(chapter, i) })
-                        DropdownMenuItem(text = { Text("Bookmark") }, onClick = {
-                            paraMenu = -1
-                            if (PlaybackHub.currentBookId != id) PlaybackHub.open(id)
-                            PlaybackHub.addBookmark(label = p.take(60), at = Position(chapter, i))
-                        })
-                        Row(Modifier.padding(horizontal = 12.dp)) {
-                            highlightColors.forEach { col ->
-                                Box(Modifier.padding(4.dp).size(30.dp).background(Color(col), CircleShape).clickable {
-                                    paraMenu = -1
-                                    if (PlaybackHub.currentBookId != id) PlaybackHub.open(id)
-                                    PlaybackHub.addBookmark(label = p.take(60), highlight = col, at = Position(chapter, i))
-                                })
-                            }
-                        }
-                        if (hl != null) DropdownMenuItem(text = { Text("Remove highlight") }, onClick = {
-                            paraMenu = -1
-                            Library.update(id) { b -> b.copy(bookmarks = b.bookmarks.filterNot { it.id == hl.id }) }
-                        })
-                        DropdownMenuItem(text = { Text("Copy") }, onClick = { paraMenu = -1; copy(ctx, p) })
-                        DropdownMenuItem(text = { Text("Share") }, onClick = {
-                            paraMenu = -1
-                            ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain")
-                                .putExtra(Intent.EXTRA_TEXT, "$p\n\n— ${book.title}"), "Share"))
-                        })
-                        DropdownMenuItem(text = { Text("Translate / look up") }, onClick = {
-                            paraMenu = -1
-                            runCatching {
-                                ctx.startActivity(Intent(Intent.ACTION_PROCESS_TEXT).setType("text/plain")
-                                    .putExtra(Intent.EXTRA_PROCESS_TEXT, p).putExtra(Intent.EXTRA_PROCESS_TEXT_READONLY, true))
-                            }.onFailure {
-                                ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://translate.google.com/?text=" + Uri.encode(p.take(1500)))))
-                            }
-                        })
-                    }
+                    paraMenuFor(i)
                 }
             }
             item {
@@ -516,8 +553,13 @@ fun AppearanceSheet(onDismiss: () -> Unit) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Follow the voice (auto-scroll)", Modifier.weight(1f)); Switch(s.followTts, { v -> Prefs.update { it.copy(followTts = v) } })
             }
+            Text("Page turning")
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(s.pageMode, { Prefs.update { it.copy(pageMode = true) } }, label = { Text("Pages (swipe or tap edges)") })
+                FilterChip(!s.pageMode, { Prefs.update { it.copy(pageMode = false) } }, label = { Text("Scroll") })
+            }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Volume keys scroll pages", Modifier.weight(1f)); Switch(s.volumeKeysTurnPages, { v -> Prefs.update { it.copy(volumeKeysTurnPages = v) } })
+                Text("Volume keys turn pages", Modifier.weight(1f)); Switch(s.volumeKeysTurnPages, { v -> Prefs.update { it.copy(volumeKeysTurnPages = v) } })
             }
         }
     }

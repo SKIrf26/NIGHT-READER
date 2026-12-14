@@ -105,8 +105,8 @@ fun BoxScope.CaptionOverlay(bottomPad: Int = 88) {
 
     if (!s.captionsOn) {
         Box(
-            Modifier.align(Alignment.BottomEnd).navigationBarsPadding()
-                .padding(end = 12.dp, bottom = (bottomPad + 8).dp)
+            Modifier.align(Alignment.BottomStart).navigationBarsPadding()
+                .padding(start = 12.dp, bottom = (bottomPad + 8).dp)
                 .background(Color(0xCC111118), RoundedCornerShape(50))
                 .clickable { toggleCaptions() }
                 .padding(horizontal = 10.dp, vertical = 6.dp),
