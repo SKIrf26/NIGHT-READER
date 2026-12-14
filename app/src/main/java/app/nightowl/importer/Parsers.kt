@@ -7,6 +7,7 @@ import android.graphics.pdf.PdfRenderer
 import android.os.ParcelFileDescriptor
 import android.util.Base64
 import app.nightowl.core.model.Chapter
+import app.nightowl.core.model.SyncMap
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.interactive.documentnavigation.outline.PDOutlineItem
@@ -29,7 +30,7 @@ class Parsed(
     val narration: Narration? = null,
 )
 
-class Narration(val audio: List<String>, val clips: List<app.nightowl.core.model.SyncMap.Clip>)
+class Narration(val audio: List<String>, val clips: List<SyncMap.Clip>)
 
 class UnsupportedBookException(msg: String) : Exception(msg)
 
@@ -139,7 +140,7 @@ object EpubParser {
 
         // ---- EPUB 3 Media Overlays (read-along narration)
         val audio = ArrayList<String>()
-        val clips = ArrayList<app.nightowl.core.model.SyncMap.Clip>()
+        val clips = ArrayList<SyncMap.Clip>()
         for (pl in placed) {
             val smilItem = manifest[pl.item.overlay] ?: continue
             val smil = zip.text(smilItem.href)?.let { xml(it) } ?: continue
@@ -151,8 +152,8 @@ object EpubParser {
                 val au = par.getElementsByTag("audio").firstOrNull() ?: continue
                 val frag = textSrc.substringAfter('#', "")
                 val audioPath = resolve(smilBase, au.attr("src"))
-                val begin = app.nightowl.core.model.SyncMap.parseClock(au.attr("clipBegin").ifEmpty { au.attr("clip-begin") }) ?: 0L
-                val end = app.nightowl.core.model.SyncMap.parseClock(au.attr("clipEnd").ifEmpty { au.attr("clip-end") }) ?: (begin + 1)
+                val begin = SyncMap.parseClock(au.attr("clipBegin").ifEmpty { au.attr("clip-begin") }) ?: 0L
+                val end = SyncMap.parseClock(au.attr("clipEnd").ifEmpty { au.attr("clip-end") }) ?: (begin + 1)
                 val target = if (frag.isEmpty()) null else pl.doc.getElementById(frag)
                 val text = target?.let { TextUtil.clean(it.text()) }.orEmpty()
                 // find this sentence in the text, moving forward from the previous one
@@ -167,7 +168,7 @@ object EpubParser {
                             val e = minOf(paras[pi].length, at + text.length)
                             var ti = audio.indexOf(audioPath)
                             if (ti < 0) { audio.add(audioPath); ti = audio.size - 1 }
-                            clips.add(app.nightowl.core.model.SyncMap.Clip(ti, begin, end, pl.chapter, pi, at, e))
+                            clips.add(SyncMap.Clip(ti, begin, end, pl.chapter, pi, at, e))
                             co = e
                             found = true
                             break@search
@@ -178,7 +179,7 @@ object EpubParser {
                     // couldn't match the words exactly: keep the timing at the current spot
                     var ti = audio.indexOf(audioPath)
                     if (ti < 0) { audio.add(audioPath); ti = audio.size - 1 }
-                    clips.add(app.nightowl.core.model.SyncMap.Clip(ti, begin, end, pl.chapter, cp, co.coerceAtMost(paras[cp].length),
+                    clips.add(SyncMap.Clip(ti, begin, end, pl.chapter, cp, co.coerceAtMost(paras[cp].length),
                         paras[cp].length))
                 }
             }

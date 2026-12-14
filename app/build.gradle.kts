@@ -69,6 +69,9 @@ kotlin {
 dependencies {
     implementation(project(":core"))
     testImplementation("junit:junit:4.13.2")
+    // offline speech recognition, only used to find your place between an ebook and its audiobook
+    implementation("net.java.dev.jna:jna:5.13.0@aar")
+    implementation("com.alphacephei:vosk-android:0.3.47@aar")
     testImplementation("org.json:json:20240303")
     val bom = platform("androidx.compose:compose-bom:2025.06.00")
     implementation(bom)

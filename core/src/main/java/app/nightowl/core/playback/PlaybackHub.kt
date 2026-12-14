@@ -28,6 +28,7 @@ import app.nightowl.core.model.BookContent
 import app.nightowl.core.model.BookKind
 import app.nightowl.core.model.Bookmark
 import app.nightowl.core.model.Position
+import app.nightowl.core.model.SyncMap
 import com.google.common.util.concurrent.ListenableFuture
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -119,7 +120,7 @@ object PlaybackHub {
     private var book: Book? = null
     private var content: BookContent? = null
     /** Set while an ebook plays its own recorded narration (EPUB 3 Media Overlays). */
-    private var narration: app.nightowl.core.model.SyncMap? = null
+    private var narration: SyncMap? = null
     private var narrationJob: Job? = null
     private val narrating get() = narration != null && _player.value === exo && book?.kind == BookKind.EBOOK
     private var chapterChars: LongArray = LongArray(0)
@@ -262,7 +263,7 @@ object PlaybackHub {
         narration = null
     }
 
-    private fun startNarration(b: Book, map: app.nightowl.core.model.SyncMap, pos: Position) {
+    private fun startNarration(b: Book, map: SyncMap, pos: Position) {
         val p = exoPlayer()
         val art = CoverProvider.uriFor(app, b)
         val items = b.tracks.mapIndexed { i, t ->
@@ -279,7 +280,7 @@ object PlaybackHub {
         switchTo(p)
         clip?.let { emitNarrationCursor(it) }
         narrationJob = scope.launch {
-            var last: app.nightowl.core.model.SyncMap.Clip? = null
+            var last: SyncMap.Clip? = null
             while (isActive) {
                 delay(120)
                 val m = narration ?: break
@@ -290,11 +291,11 @@ object PlaybackHub {
         }
     }
 
-    private fun emitNarrationCursor(c: app.nightowl.core.model.SyncMap.Clip) {
+    private fun emitNarrationCursor(c: SyncMap.Clip) {
         _cursor.value = TtsCursor(c.chapter, c.paragraph, c.start, c.end)
     }
 
-    private fun narrationSeek(c: app.nightowl.core.model.SyncMap.Clip?) {
+    private fun narrationSeek(c: SyncMap.Clip?) {
         val p = exo ?: return
         c ?: return
         p.seekTo(c.track, c.beginMs)
@@ -345,7 +346,7 @@ object PlaybackHub {
         stopNarration()
         if (b.kind == BookKind.EBOOK && b.hasNarration && b.narrator) {
             val c = Library.loadContent(b.id)
-            val map = app.nightowl.core.model.SyncMap.load(java.io.File(Library.bookDir(b.id), "sync.json"))
+            val map = SyncMap.load(java.io.File(Library.bookDir(b.id), "sync.json"))
             if (c != null && map != null && !map.isEmpty) {
                 prepareContent(c)
                 startNarration(b, map, pos)
