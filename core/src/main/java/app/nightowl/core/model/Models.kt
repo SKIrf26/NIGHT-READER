@@ -79,7 +79,16 @@ data class Book(
     val cloudKey: String? = null,
     /** When bookmarks/highlights last changed (for syncing). */
     val bookmarksAt: Long = 0L,
+    /** EBOOK with recorded narration (tracks + sync.json): play the narrator instead of a voice. */
+    val narrator: Boolean = true,
+    /** The other half of a pair: an ebook's audiobook or an audiobook's ebook. */
+    val companionId: String? = null,
+    /** KOReader-compatible document id (partial MD5 of the original file). */
+    val docHash: String? = null,
 ) {
+    /** True for an ebook that came with its own recorded narration (EPUB 3 Media Overlays). */
+    val hasNarration: Boolean get() = kind == BookKind.EBOOK && tracks.isNotEmpty()
+
     val totalDurationMs: Long get() = tracks.sumOf { it.durationMs }
 
     fun toJson(): JSONObject = JSONObject()
@@ -93,6 +102,7 @@ data class Book(
         .put("bookmarks", JSONArray().apply { bookmarks.forEach { put(it.toJson()) } })
         .put("listened", listenedMs).put("speed", speed.toDouble()).put("voice", voice)
         .put("onWatch", onWatch).put("posAt", positionAt).put("cloud", cloudKey).put("bmAt", bookmarksAt)
+        .put("narr", narrator).put("pair", companionId).put("hash", docHash)
 
     companion object {
         fun fromJson(o: JSONObject): Book {
@@ -124,6 +134,9 @@ data class Book(
                 positionAt = o.optLong("posAt"),
                 bookmarksAt = o.optLong("bmAt"),
                 cloudKey = if (o.isNull("cloud")) null else o.optString("cloud").ifBlank { null },
+                narrator = o.optBoolean("narr", true),
+                companionId = if (o.isNull("pair")) null else o.optString("pair").ifBlank { null },
+                docHash = if (o.isNull("hash")) null else o.optString("hash").ifBlank { null },
             )
         }
     }

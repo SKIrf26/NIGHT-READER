@@ -25,7 +25,11 @@ class Parsed(
     val chapters: List<Chapter>,
     val cover: ByteArray? = null,
     val coverBitmap: Bitmap? = null,
+    /** EPUB 3 Media Overlay narration: zip paths of the audio files, and the clips linking them to the text. */
+    val narration: Narration? = null,
 )
+
+class Narration(val audio: List<String>, val clips: List<app.nightowl.core.model.SyncMap.Clip>)
 
 class UnsupportedBookException(msg: String) : Exception(msg)
 
@@ -68,11 +72,15 @@ object EpubParser {
             ?: opf.getElementsByTag("title").firstOrNull()?.text()
         val author = (opf.getElementsByTag("dc:creator").firstOrNull() ?: opf.getElementsByTag("creator").firstOrNull())?.text()
 
-        data class Item(val href: String, val type: String, val props: String)
+        data class Item(val href: String, val type: String, val props: String, val overlay: String)
         val manifest = HashMap<String, Item>()
         opf.getElementsByTag("item").forEach {
-            manifest[it.attr("id")] = Item(resolve(base, it.attr("href")), it.attr("media-type"), it.attr("properties"))
+            manifest[it.attr("id")] = Item(resolve(base, it.attr("href")), it.attr("media-type"), it.attr("properties"),
+                it.attr("media-overlay"))
         }
+        // where each spine document's text ended up: chapter index, first paragraph, parsed page
+        class Placed(val item: Item, val chapter: Int, val paraBase: Int, val doc: Document)
+        val placed = ArrayList<Placed>()
 
         // Table of contents titles: EPUB3 nav, then EPUB2 NCX
         val tocTitles = HashMap<String, String>()
@@ -110,7 +118,9 @@ object EpubParser {
             val item = manifest[ref.attr("idref")] ?: return@forEachIndexed
             if (!item.type.contains("html") && !item.type.contains("xml")) return@forEachIndexed
             val html = zip.text(item.href) ?: return@forEachIndexed
-            val blocks = TextUtil.blocks(Jsoup.parse(html).body())
+            val page = Jsoup.parse(html)
+            val keep = if (item.overlay.isNotEmpty()) page.clone() else null
+            val blocks = TextUtil.blocks(page.body())
             val tocTitle = tocTitles[item.href]
             if (blocks.isEmpty()) { if (tocTitle != null) pendingTitle = tocTitle; return@forEachIndexed }
             val heading = blocks.firstOrNull { it.heading in 1..3 }?.text
@@ -119,9 +129,61 @@ object EpubParser {
             // fold tiny untitled fragments into the previous chapter
             if (tocTitle == null && heading == null && chapters.isNotEmpty() && blocks.size < 4) {
                 val last = chapters.removeAt(chapters.size - 1)
+                if (keep != null) placed.add(Placed(item, chapters.size, last.paragraphs.size, keep))
                 chapters.add(Chapter(last.title, last.paragraphs + blocks.map { it.text }))
-            } else chapters.add(Chapter(t, blocks.map { it.text }))
+            } else {
+                if (keep != null) placed.add(Placed(item, chapters.size, 0, keep))
+                chapters.add(Chapter(t, blocks.map { it.text }))
+            }
         }
+
+        // ---- EPUB 3 Media Overlays (read-along narration)
+        val audio = ArrayList<String>()
+        val clips = ArrayList<app.nightowl.core.model.SyncMap.Clip>()
+        for (pl in placed) {
+            val smilItem = manifest[pl.item.overlay] ?: continue
+            val smil = zip.text(smilItem.href)?.let { xml(it) } ?: continue
+            val smilBase = smilItem.href.substringBeforeLast('/', "")
+            val paras = chapters[pl.chapter].paragraphs
+            var cp = pl.paraBase; var co = 0
+            for (par in smil.getElementsByTag("par")) {
+                val textSrc = par.getElementsByTag("text").firstOrNull()?.attr("src") ?: continue
+                val au = par.getElementsByTag("audio").firstOrNull() ?: continue
+                val frag = textSrc.substringAfter('#', "")
+                val audioPath = resolve(smilBase, au.attr("src"))
+                val begin = app.nightowl.core.model.SyncMap.parseClock(au.attr("clipBegin").ifEmpty { au.attr("clip-begin") }) ?: 0L
+                val end = app.nightowl.core.model.SyncMap.parseClock(au.attr("clipEnd").ifEmpty { au.attr("clip-end") }) ?: (begin + 1)
+                val target = if (frag.isEmpty()) null else pl.doc.getElementById(frag)
+                val text = target?.let { TextUtil.clean(it.text()) }.orEmpty()
+                // find this sentence in the text, moving forward from the previous one
+                var found = false
+                if (text.isNotEmpty()) {
+                    val probes = listOf(text, text.take(40), text.take(16)).distinct()
+                    search@ for (probe in probes) for (pi in cp until minOf(paras.size, cp + 8)) {
+                        val from = if (pi == cp) co else 0
+                        val at = paras[pi].indexOf(probe, from)
+                        if (at >= 0) {
+                            cp = pi; co = at
+                            val e = minOf(paras[pi].length, at + text.length)
+                            var ti = audio.indexOf(audioPath)
+                            if (ti < 0) { audio.add(audioPath); ti = audio.size - 1 }
+                            clips.add(app.nightowl.core.model.SyncMap.Clip(ti, begin, end, pl.chapter, pi, at, e))
+                            co = e
+                            found = true
+                            break@search
+                        }
+                    }
+                }
+                if (!found && cp < paras.size) {
+                    // couldn't match the words exactly: keep the timing at the current spot
+                    var ti = audio.indexOf(audioPath)
+                    if (ti < 0) { audio.add(audioPath); ti = audio.size - 1 }
+                    clips.add(app.nightowl.core.model.SyncMap.Clip(ti, begin, end, pl.chapter, cp, co.coerceAtMost(paras[cp].length),
+                        paras[cp].length))
+                }
+            }
+        }
+        val narration = if (clips.size >= 2 && audio.isNotEmpty()) Narration(audio, clips) else null
 
         // cover
         val coverItem = manifest.values.firstOrNull { it.props.contains("cover-image") }
@@ -129,7 +191,7 @@ object EpubParser {
             ?: manifest.entries.firstOrNull { it.key.contains("cover", true) && it.value.type.startsWith("image") }?.value
             ?: manifest.values.firstOrNull { it.type.startsWith("image") && it.href.contains("cover", true) }
         val cover = coverItem?.let { zip.bytes(it.href) }
-        Parsed(title, author, chapters, cover)
+        Parsed(title, author, chapters, cover, narration = narration)
     }
 }
 

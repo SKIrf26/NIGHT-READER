@@ -11,6 +11,8 @@ import app.nightowl.core.model.Book
 import app.nightowl.core.model.BookContent
 import app.nightowl.core.model.BookKind
 import app.nightowl.core.model.Track
+import app.nightowl.core.model.SyncMap
+import app.nightowl.core.sync.KoHash
 import com.github.junrar.Junrar
 import java.io.File
 import java.util.UUID
@@ -109,6 +111,8 @@ object Importer {
                 else -> PlainParser.parseTxt(local)
             }
             if (parsed.chapters.isEmpty()) throw UnsupportedBookException("No readable text found")
+            val hash = runCatching { KoHash.partialMd5(local) }.getOrNull()
+            val narration = parsed.narration?.let { n -> runCatching { extractNarration(local, n, dir) }.getOrNull() }
             // keep PDFs for page view; other sources are no longer needed once parsed
             if (e != "pdf") local.delete() else local.renameTo(File(dir, "book.pdf"))
             val cover = TextUtil.saveCover(parsed.cover, dir) ?: parsed.coverBitmap?.let { TextUtil.saveBitmap(it, dir) }
@@ -124,6 +128,8 @@ object Importer {
                 coverPath = cover,
                 chapterTitles = parsed.chapters.map { it.title },
                 totalChars = parsed.chapters.sumOf { it.charCount.toLong() },
+                tracks = narration ?: emptyList(),
+                docHash = hash,
             )
             Library.upsert(book)
             return book
@@ -192,6 +198,25 @@ object Importer {
     }
 
     /** Builds one audiobook from many audio files, played in the given order. */
+    /** Copies an EPUB's read-along audio out of the zip and saves the text/audio sync map. */
+    private fun extractNarration(epub: File, n: Narration, dir: File): List<Track> {
+        val out = File(dir, "narration").apply { mkdirs() }
+        val tracks = java.util.zip.ZipFile(epub).use { zip ->
+            n.audio.mapIndexed { i, path ->
+                val entry = zip.getEntry(path) ?: zip.entries().asSequence().first { it.name.equals(path, true) }
+                val ext = path.substringAfterLast('.', "mp3").lowercase().filter { it.isLetterOrDigit() }.take(4)
+                val f = File(out, "%03d.%s".format(i, ext))
+                zip.getInputStream(entry).use { inp -> f.outputStream().use { inp.copyTo(it) } }
+                val mmr = MediaMetadataRetriever()
+                val dur = try { mmr.setDataSource(f.path); mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L }
+                    catch (_: Exception) { 0L } finally { runCatching { mmr.release() } }
+                Track(Uri.fromFile(f).toString(), "Narration ${i + 1}", dur)
+            }
+        }
+        SyncMap(n.clips).save(File(dir, "sync.json"))
+        return tracks
+    }
+
     fun audioBook(
         context: Context,
         files: List<Pair<Uri, String>>,

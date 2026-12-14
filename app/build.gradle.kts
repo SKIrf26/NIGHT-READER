@@ -15,6 +15,7 @@ val dropboxKey = project.extra["dropboxKey"] as String
 android {
     namespace = "app.nightowl"
     compileSdk = 36
+    testOptions { unitTests.isReturnDefaultValues = true }
 
     defaultConfig {
         applicationId = "com.skirf26.nightreader"
@@ -67,6 +68,8 @@ kotlin {
 
 dependencies {
     implementation(project(":core"))
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
     val bom = platform("androidx.compose:compose-bom:2025.06.00")
     implementation(bom)
     implementation("androidx.compose.ui:ui")

@@ -41,6 +41,7 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.RecordVoiceOver
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material3.AssistChip
@@ -231,6 +232,15 @@ fun ReaderScreen(nav: NavController, id: String) {
                             })
                             DropdownMenuItem(text = { Text("Search in book") }, leadingIcon = { Icon(Icons.Default.Search, null) },
                                 onClick = { more = false; showSearch = true })
+                            if (book.hasNarration) DropdownMenuItem(
+                                text = { Text(if (book.narrator) "Use a reading voice instead of the narrator" else "Use the recorded narrator") },
+                                leadingIcon = { Icon(Icons.Default.RecordVoiceOver, null) },
+                                onClick = {
+                                    more = false
+                                    if (PlaybackHub.currentBookId != id) PlaybackHub.open(id)
+                                    PlaybackHub.setNarrator(!book.narrator)
+                                    UiEvents.snackbar.tryEmit(if (!book.narrator) "Playing the recorded narrator" else "Reading with your chosen voice")
+                                })
                             DropdownMenuItem(text = { Text("Voice for this book…") }, onClick = { more = false; nav.navigate("voices") })
                             if (hasPdf) DropdownMenuItem(text = { Text("Original PDF pages") }, onClick = { more = false; nav.navigate("pdf/$id") })
                             DropdownMenuItem(text = { Text("Settings") }, onClick = { more = false; nav.navigate("settings") })

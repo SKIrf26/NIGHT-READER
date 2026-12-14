@@ -47,7 +47,7 @@ jobs:
       - name: Build phone + watch APKs and Play Store bundles
         run: |
           chmod +x gradlew
-          ./gradlew --stacktrace :app:assembleRelease :wear:assembleRelease :app:bundleRelease :wear:bundleRelease
+          ./gradlew --stacktrace :app:testReleaseUnitTest :app:assembleRelease :wear:assembleRelease :app:bundleRelease :wear:bundleRelease
 
       - name: Check watch app keeps its phone-link capability
         run: |

@@ -118,6 +118,10 @@ object PlaybackHub {
 
     private var book: Book? = null
     private var content: BookContent? = null
+    /** Set while an ebook plays its own recorded narration (EPUB 3 Media Overlays). */
+    private var narration: app.nightowl.core.model.SyncMap? = null
+    private var narrationJob: Job? = null
+    private val narrating get() = narration != null && _player.value === exo && book?.kind == BookKind.EBOOK
     private var chapterChars: LongArray = LongArray(0)
     private var pausedAt = 0L
     private var stoppedBySleepAt = 0L
@@ -253,6 +257,64 @@ object PlaybackHub {
     /** Lets a speaker route report what is being read, so the reader can highlight it. */
     fun setRemoteCursor(c: TtsCursor?) { if (remote != null) _cursor.value = c }
 
+    private fun stopNarration() {
+        narrationJob?.cancel(); narrationJob = null
+        narration = null
+    }
+
+    private fun startNarration(b: Book, map: app.nightowl.core.model.SyncMap, pos: Position) {
+        val p = exoPlayer()
+        val art = CoverProvider.uriFor(app, b)
+        val items = b.tracks.mapIndexed { i, t ->
+            MediaItem.Builder().setUri(t.uri).setMediaId("${b.id}#n$i")
+                .setMediaMetadata(MediaMetadata.Builder().setTitle(b.title).setArtist(b.author)
+                    .setAlbumTitle(b.title).setArtworkUri(art).build()).build()
+        }
+        val clip = map.atText(pos.chapter, pos.paragraph, pos.charOffset)
+        narration = map
+        p.setMediaItems(items, (clip?.track ?: 0).coerceIn(0, items.size - 1), clip?.beginMs ?: 0L)
+        p.setPlaybackSpeed(if (b.speed > 0f) b.speed else Prefs.current.speed)
+        p.skipSilenceEnabled = false
+        p.prepare()
+        switchTo(p)
+        clip?.let { emitNarrationCursor(it) }
+        narrationJob = scope.launch {
+            var last: app.nightowl.core.model.SyncMap.Clip? = null
+            while (isActive) {
+                delay(120)
+                val m = narration ?: break
+                if (_player.value !== p) continue
+                val c = m.atAudio(p.currentMediaItemIndex, p.currentPosition) ?: continue
+                if (c != last) { last = c; emitNarrationCursor(c) }
+            }
+        }
+    }
+
+    private fun emitNarrationCursor(c: app.nightowl.core.model.SyncMap.Clip) {
+        _cursor.value = TtsCursor(c.chapter, c.paragraph, c.start, c.end)
+    }
+
+    private fun narrationSeek(c: app.nightowl.core.model.SyncMap.Clip?) {
+        val p = exo ?: return
+        c ?: return
+        p.seekTo(c.track, c.beginMs)
+        emitNarrationCursor(c)
+    }
+
+    /** Switch an ebook with recorded narration between the narrator and a text-to-speech voice. */
+    fun setNarrator(on: Boolean) {
+        val b = book ?: return
+        val pos = currentPosition()
+        val wasPlaying = _player.value?.isPlaying == true
+        saveProgress()
+        Library.update(b.id) { it.copy(narrator = on) }
+        _player.value?.pause()
+        book = null
+        open(b.id, pos, autoplay = wasPlaying)
+    }
+
+    val isNarrating: Boolean get() = narrating
+
     private fun prepareContent(c: BookContent) {
         content = c
         chapterChars = LongArray(c.chapters.size + 1).also { arr ->
@@ -280,6 +342,18 @@ object PlaybackHub {
         book = b
         Library.update(b.id) { it.copy(lastOpenedAt = System.currentTimeMillis()) }
         val pos = at ?: b.position
+        stopNarration()
+        if (b.kind == BookKind.EBOOK && b.hasNarration && b.narrator) {
+            val c = Library.loadContent(b.id)
+            val map = app.nightowl.core.model.SyncMap.load(java.io.File(Library.bookDir(b.id), "sync.json"))
+            if (c != null && map != null && !map.isEmpty) {
+                prepareContent(c)
+                startNarration(b, map, pos)
+                publishNow()
+                if (autoplay) play()
+                return
+            }
+        }
         when (b.kind) {
             BookKind.AUDIO -> {
                 content = null
@@ -343,32 +417,66 @@ object PlaybackHub {
 
     fun skipBack() {
         val p = _player.value ?: return
+        if (narrating) {
+            val cur = _cursor.value ?: return
+            val m = narration ?: return
+            val i = m.byText.indexOfFirst { it.chapter == cur.chapter && it.paragraph == cur.paragraph && it.start == cur.start }
+            narrationSeek(m.byText.getOrNull((i - 1).coerceAtLeast(0))); return
+        }
         if (p === tts) tts?.skipSentences(-2)
         else p.seekTo((p.currentPosition - Prefs.current.skipBackSec * 1000L).coerceAtLeast(0))
     }
 
     fun skipForward() {
         val p = _player.value ?: return
+        if (narrating) {
+            val cur = _cursor.value ?: return
+            val m = narration ?: return
+            val i = m.byText.indexOfFirst { it.chapter == cur.chapter && it.paragraph == cur.paragraph && it.start == cur.start }
+            narrationSeek(m.byText.getOrNull(i + 1)); return
+        }
         if (p === tts) tts?.skipSentences(2)
         else p.seekTo(p.currentPosition + Prefs.current.skipForwardSec * 1000L)
     }
 
-    fun nextChapter() { _player.value?.let { if (it.hasNextMediaItem()) it.seekToNextMediaItem() } }
+    fun nextChapter() {
+        if (narrating) { _cursor.value?.let { narrationSeek(narration?.firstFrom(it.chapter + 1, 0)) }; return }
+        _player.value?.let { if (it.hasNextMediaItem()) it.seekToNextMediaItem() }
+    }
     fun previousChapter() {
         val p = _player.value ?: return
+        if (narrating) {
+            val cur = _cursor.value ?: return
+            val m = narration ?: return
+            val startOfThis = m.firstFrom(cur.chapter, 0)
+            val target = if (startOfThis != null && (startOfThis.paragraph < cur.paragraph || startOfThis.start < cur.start)) startOfThis
+                         else m.firstFrom((cur.chapter - 1).coerceAtLeast(0), 0)
+            narrationSeek(target); return
+        }
         if (p.currentPosition > 4000 || !p.hasPreviousMediaItem()) p.seekTo(0) else p.seekToPreviousMediaItem()
     }
 
-    fun seekChapter(index: Int) { _player.value?.seekTo(index, 0) }
+    fun seekChapter(index: Int) {
+        if (narrating) { narrationSeek(narration?.firstFrom(index, 0)); return }
+        _player.value?.seekTo(index, 0)
+    }
     fun seekTo(ms: Long) { _player.value?.seekTo(ms) }
 
     fun readFrom(chapter: Int, paragraph: Int, autoplay: Boolean = true) {
         remote?.let { it.jump(Position(chapter, paragraph)); return }
+        if (narrating) { narrationSeek(narration?.atText(chapter, paragraph, 0)); if (autoplay) play(); return }
         tts?.jumpTo(chapter, paragraph)
         if (autoplay) play()
     }
 
-    fun skipParagraph(delta: Int) { tts?.skipParagraphs(delta) }
+    fun skipParagraph(delta: Int) {
+        if (narrating) {
+            val cur = _cursor.value ?: return
+            narrationSeek(if (delta > 0) narration?.firstFrom(cur.chapter, cur.paragraph + delta)
+                          else narration?.atText(cur.chapter, (cur.paragraph + delta).coerceAtLeast(0), 0)); return
+        }
+        tts?.skipParagraphs(delta)
+    }
 
     fun setSpeed(speed: Float) {
         val b = book ?: return
@@ -442,7 +550,8 @@ object PlaybackHub {
         val p = _player.value ?: return null
         return when (b.kind) {
             BookKind.AUDIO -> Position(chapter = p.currentMediaItemIndex, positionMs = p.currentPosition)
-            BookKind.EBOOK -> tts?.currentPosition()
+            BookKind.EBOOK -> if (narrating) _cursor.value?.let { Position(it.chapter, it.paragraph, it.start) }
+                              else tts?.currentPosition()
             BookKind.COMIC -> null
         }
     }
@@ -488,12 +597,15 @@ object PlaybackHub {
         val b = book
         val p = _player.value
         if (b == null || p == null) { _now.value = NowPlaying(); return }
-        val idx = p.currentMediaItemIndex
-        val chTitle = p.currentMediaItem?.mediaMetadata?.title?.toString() ?: ""
+        val narr = narrating
+        val cur = _cursor.value
+        val idx = if (narr && cur != null) cur.chapter else p.currentMediaItemIndex
+        val chTitle = if (narr) content?.chapters?.getOrNull(cur?.chapter ?: 0)?.title ?: ""
+                      else p.currentMediaItem?.mediaMetadata?.title?.toString() ?: ""
         val pos = currentPosition()
         _now.value = NowPlaying(
             bookId = b.id, title = b.title, author = b.author, chapterTitle = chTitle,
-            chapterIndex = idx, chapterCount = p.mediaItemCount,
+            chapterIndex = idx, chapterCount = if (narr) content?.chapters?.size ?: 0 else p.mediaItemCount,
             isPlaying = p.isPlaying || (p === tts && tts?.isActuallyPlaying == true),
             positionMs = p.currentPosition.coerceAtLeast(0),
             durationMs = p.duration.let { if (it == C.TIME_UNSET) 0L else it },
@@ -539,7 +651,11 @@ object PlaybackHub {
         val b = book ?: return
         when (b.kind) {
             BookKind.AUDIO -> _player.value?.seekTo(bm.position.chapter, bm.position.positionMs)
-            BookKind.EBOOK -> remote?.jump(bm.position) ?: tts?.jumpTo(bm.position.chapter, bm.position.paragraph, bm.position.charOffset)
+            BookKind.EBOOK -> when {
+                remote != null -> remote?.jump(bm.position)
+                narrating -> narrationSeek(narration?.atText(bm.position.chapter, bm.position.paragraph, bm.position.charOffset))
+                else -> tts?.jumpTo(bm.position.chapter, bm.position.paragraph, bm.position.charOffset)
+            }
             BookKind.COMIC -> {}
         }
         publishNow()
