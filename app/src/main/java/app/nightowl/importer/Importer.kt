@@ -148,7 +148,12 @@ object Importer {
         val pagesDir = File(dir, "pages").apply { mkdirs() }
         try {
             val local = copyToFile(context, uri, File(dir, "source.$e"))
-            if (e == "cbr") Junrar.extract(local, pagesDir)
+            // go by what the file really is: many .cbr files are zips and some .cbz files are RARs
+            val magic = local.inputStream().use { val b = ByteArray(4); it.read(b); b }
+            val isRar = magic[0] == 'R'.code.toByte() && magic[1] == 'a'.code.toByte() && magic[2] == 'r'.code.toByte()
+            if (isRar) try { Junrar.extract(local, pagesDir) } catch (x: Exception) {
+                throw UnsupportedBookException("Couldn't open this CBR (newer RAR5 comics aren't supported yet; a CBZ copy will work)")
+            }
             else ZipFile(local).use { z ->
                 z.entries().asSequence().filter { !it.isDirectory && it.name.substringAfterLast('.').lowercase() in Formats.image }
                     .forEach { entry ->

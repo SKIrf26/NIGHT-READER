@@ -9,6 +9,14 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTransformGestures
+import kotlinx.coroutines.launch
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -234,24 +242,72 @@ fun ComicScreen(nav: NavController, id: String) {
     val content by produceState<BookContent?>(null, id) { value = withContext(Dispatchers.IO) { Library.loadContent(id) } }
     val pages = content?.pages ?: emptyList()
     if (book == null || pages.isEmpty()) { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("Opening…") }; return }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     val pager = rememberPagerState(initialPage = book.position.chapter.coerceIn(0, pages.size - 1)) { pages.size }
+    var controls by remember { mutableStateOf(true) }
+    var rtl by remember { mutableStateOf(book.format.contains("RTL")) }
     LaunchedEffect(pager.currentPage) {
         val p = pager.currentPage
         Library.update(id) { it.copy(position = it.position.copy(chapter = p), progress = (p + 1f) / pages.size,
             finished = it.finished || p == pages.size - 1, lastOpenedAt = System.currentTimeMillis()) }
     }
+    LaunchedEffect(Unit) { kotlinx.coroutines.delay(2500); controls = false }
+    fun go(delta: Int) {
+        val t = (pager.currentPage + delta).coerceIn(0, pages.size - 1)
+        if (t != pager.currentPage) scope.launch { pager.animateScrollToPage(t) }
+    }
     Box(Modifier.fillMaxSize().background(Color.Black)) {
-        HorizontalPager(pager, Modifier.fillMaxSize()) { i -> ZoomableImage(pages[i]) }
-        Text("${pager.currentPage + 1} / ${pages.size}", color = Color.White,
-            modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp).background(Color(0x88000000)).padding(6.dp))
-        IconButton(onClick = { nav.popBackStack() }, modifier = Modifier.align(Alignment.TopStart).padding(top = 32.dp)) {
-            Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = Color.White)
+        androidx.compose.runtime.CompositionLocalProvider(
+            androidx.compose.ui.platform.LocalLayoutDirection provides
+                if (rtl) androidx.compose.ui.unit.LayoutDirection.Rtl else androidx.compose.ui.unit.LayoutDirection.Ltr
+        ) {
+            HorizontalPager(pager, Modifier.fillMaxSize(), beyondViewportPageCount = 1) { i ->
+                androidx.compose.runtime.CompositionLocalProvider(
+                    androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr
+                ) {
+                    ComicPage(pages[i], onTapZone = { zone ->
+                        when (zone) {
+                            0 -> go(if (rtl) 1 else -1)
+                            2 -> go(if (rtl) -1 else 1)
+                            else -> controls = !controls
+                        }
+                    })
+                }
+            }
+        }
+        if (controls) {
+            Row(Modifier.fillMaxWidth().align(Alignment.TopStart).background(Color(0xCC000000)).statusBarsPadding()
+                .padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = { nav.popBackStack() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = Color.White) }
+                Text(book.title, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                androidx.compose.material3.TextButton(onClick = { rtl = !rtl }) {
+                    Text(if (rtl) "Right to left" else "Left to right", color = MoonGold)
+                }
+            }
+            Column(Modifier.fillMaxWidth().align(Alignment.BottomCenter).background(Color(0xCC000000)).navigationBarsPadding()
+                .padding(horizontal = 16.dp, vertical = 8.dp)) {
+                var drag by remember(pager.currentPage) { mutableFloatStateOf(pager.currentPage.toFloat()) }
+                Text("Page ${drag.toInt() + 1} of ${pages.size}", color = Color.White, style = MaterialTheme.typography.bodySmall)
+                if (pages.size > 1) Slider(value = drag, onValueChange = { drag = it },
+                    onValueChangeFinished = { scope.launch { pager.scrollToPage(drag.toInt()) } },
+                    valueRange = 0f..(pages.size - 1).toFloat())
+                Text("Swipe or tap the sides to turn pages · tap the middle for controls · pinch or double-tap to zoom",
+                    color = Color(0xAAFFFFFF), style = MaterialTheme.typography.bodySmall)
+            }
+        } else {
+            Text("${pager.currentPage + 1} / ${pages.size}", color = Color.White, style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(8.dp)
+                    .background(Color(0x88000000)).padding(horizontal = 6.dp, vertical = 2.dp))
         }
     }
 }
 
+/**
+ * One comic page. One finger swipes go to the pager (turn the page) unless zoomed in;
+ * two fingers zoom; taps on the left/middle/right third are reported as zones 0/1/2.
+ */
 @Composable
-private fun ZoomableImage(path: String) {
+private fun ComicPage(path: String, onTapZone: (Int) -> Unit) {
     val bmp by produceState<Bitmap?>(null, path) {
         value = withContext(Dispatchers.IO) {
             runCatching {
@@ -266,19 +322,46 @@ private fun ZoomableImage(path: String) {
     var scale by remember { mutableFloatStateOf(1f) }
     var ox by remember { mutableFloatStateOf(0f) }
     var oy by remember { mutableFloatStateOf(0f) }
-    val b = bmp ?: return
-    Image(
-        b.asImageBitmap(), null,
+    val b = bmp
+    Box(
         Modifier.fillMaxSize()
             .pointerInput(Unit) {
-                detectTransformGestures { _, pan, zoom, _ ->
-                    scale = (scale * zoom).coerceIn(1f, 5f)
-                    if (scale > 1f) { ox += pan.x; oy += pan.y } else { ox = 0f; oy = 0f }
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false)
+                    do {
+                        val ev = awaitPointerEvent()
+                        val fingers = ev.changes.count { it.pressed }
+                        if (fingers >= 2 || scale > 1.01f) {
+                            val zoom = ev.calculateZoom()
+                            val pan = ev.calculatePan()
+                            scale = (scale * zoom).coerceIn(1f, 5f)
+                            if (scale > 1.01f) {
+                                val maxX = size.width * (scale - 1) / 2; val maxY = size.height * (scale - 1) / 2
+                                ox = (ox + pan.x).coerceIn(-maxX, maxX); oy = (oy + pan.y).coerceIn(-maxY, maxY)
+                            } else { scale = 1f; ox = 0f; oy = 0f }
+                            ev.changes.forEach { if (it.position != it.previousPosition) it.consume() }
+                        }
+                    } while (ev.changes.any { it.pressed })
                 }
             }
-            .graphicsLayer { scaleX = scale; scaleY = scale; translationX = ox; translationY = oy },
-        contentScale = ContentScale.Fit,
-    )
+            .pointerInput(Unit) {
+                detectTapGestures(
+                    onTap = { o -> onTapZone(when { o.x < size.width / 3f -> 0; o.x > size.width * 2 / 3f -> 2; else -> 1 }) },
+                    onDoubleTap = { o ->
+                        if (scale > 1.01f) { scale = 1f; ox = 0f; oy = 0f }
+                        else { scale = 2.5f; ox = (size.width / 2f - o.x) * 1.5f; oy = (size.height / 2f - o.y) * 1.5f }
+                    },
+                )
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        if (b == null) androidx.compose.material3.CircularProgressIndicator(color = Color.White)
+        else Image(
+            b.asImageBitmap(), null,
+            Modifier.fillMaxSize().graphicsLayer { scaleX = scale; scaleY = scale; translationX = ox; translationY = oy },
+            contentScale = ContentScale.Fit,
+        )
+    }
 }
 
 // ============================================================================ PDF page view
