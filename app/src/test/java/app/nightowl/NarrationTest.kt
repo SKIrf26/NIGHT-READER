@@ -64,7 +64,7 @@ class NarrationTest {
     }
 
     @Test fun koreaderHashMatchesStreamVersion() {
-        val f = File.createTempFile("h", ".bin")
+        val f = File.createTempFile("hash", ".bin")
         f.writeBytes(ByteArray(300_000) { (it * 31 % 251).toByte() })
         val a = KoHash.partialMd5(f)
         assertEquals(a, KoHash.partialMd5(f.inputStream()))

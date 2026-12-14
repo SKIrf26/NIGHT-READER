@@ -28,6 +28,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.BookmarkAdd
 import androidx.compose.material.icons.filled.Forward30
@@ -102,6 +103,9 @@ fun PlayerScreen(nav: NavController, id: String) {
     if (book == null) { Text("Book not found"); return }
     val mine = now.bookId == id
 
+    var pairMenu by remember { mutableStateOf(false) }
+    var pairDialog by remember { mutableStateOf(0) } // 0 none, 1 switch, 2 pick
+    if (pairDialog != 0) PairDialog(nav, book, forcePick = pairDialog == 2) { pairDialog = 0 }
     Scaffold(topBar = {
         TopAppBar(
             title = {
@@ -111,6 +115,15 @@ fun PlayerScreen(nav: NavController, id: String) {
             navigationIcon = { IconButton(onClick = { nav.popBackStack() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
             actions = {
                 app.nightowl.cast.CastButton()
+                androidx.compose.foundation.layout.Box {
+                    IconButton(onClick = { if (book.companionId != null) pairMenu = true else pairDialog = 2 }) {
+                        Icon(Icons.AutoMirrored.Filled.MenuBook, pairLabel(book))
+                    }
+                    androidx.compose.material3.DropdownMenu(pairMenu, { pairMenu = false }) {
+                        androidx.compose.material3.DropdownMenuItem(text = { Text(pairLabel(book)) }, onClick = { pairMenu = false; pairDialog = 1 })
+                        androidx.compose.material3.DropdownMenuItem(text = { Text("Change pairing…") }, onClick = { pairMenu = false; pairDialog = 2 })
+                    }
+                }
                 IconButton(onClick = { WearSync.sendToWatch(ctx, book) }) { Icon(Icons.Default.Watch, "Send to watch") }
                 IconButton(onClick = { showList = true }) { Icon(Icons.AutoMirrored.Filled.List, "Chapters") }
             },

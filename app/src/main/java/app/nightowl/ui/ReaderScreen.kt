@@ -42,6 +42,7 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.RecordVoiceOver
+import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material3.AssistChip
@@ -132,6 +133,8 @@ fun ReaderScreen(nav: NavController, id: String) {
     var showSleep by remember { mutableStateOf(false) }
     var showSpeed by remember { mutableStateOf(false) }
     var more by remember { mutableStateOf(false) }
+    var pairDialog by remember { mutableStateOf(0) } // 0 none, 1 switch/pair, 2 pick
+    if (pairDialog != 0) PairDialog(nav, book, forcePick = pairDialog == 2) { pairDialog = 0 }
     var paraMenu by remember { mutableStateOf(-1) }
     var chrome by remember { mutableStateOf(true) }
     val isThisBook = now.bookId == id
@@ -232,6 +235,10 @@ fun ReaderScreen(nav: NavController, id: String) {
                             })
                             DropdownMenuItem(text = { Text("Search in book") }, leadingIcon = { Icon(Icons.Default.Search, null) },
                                 onClick = { more = false; showSearch = true })
+                            DropdownMenuItem(text = { Text(pairLabel(book)) }, leadingIcon = { Icon(Icons.Default.Headphones, null) },
+                                onClick = { more = false; pairDialog = 1 })
+                            if (book.companionId != null) DropdownMenuItem(text = { Text("Change audiobook pairing…") },
+                                onClick = { more = false; pairDialog = 2 })
                             if (book.hasNarration) DropdownMenuItem(
                                 text = { Text(if (book.narrator) "Use a reading voice instead of the narrator" else "Use the recorded narrator") },
                                 leadingIcon = { Icon(Icons.Default.RecordVoiceOver, null) },
