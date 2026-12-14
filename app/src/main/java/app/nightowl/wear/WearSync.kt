@@ -28,6 +28,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import org.json.JSONArray
+import app.nightowl.core.model.SyncMap
+import app.nightowl.core.model.Position
 import org.json.JSONObject
 import java.io.File
 import java.io.InputStream
@@ -153,7 +155,16 @@ object WearSync {
                 // what to send: name -> stream opener
                 val files = ArrayList<Pair<String, () -> InputStream?>>()
                 val meta = JSONObject(book.toJson().toString())
-                when (book.kind) {
+                // an ebook with a recording goes to the watch as an audiobook (the watch can't run big voices)
+                val asAudio = book.hasNarration && book.narrator
+                if (asAudio) {
+                    meta.put("kind", BookKind.AUDIO.name)
+                    meta.put("chapters", JSONArray(book.tracks.map { it.title }))
+                    val clip = SyncMap.load(File(dir, "sync.json"))
+                        ?.atText(book.position.chapter, book.position.paragraph, book.position.charOffset)
+                    meta.put("pos", Position(chapter = clip?.track ?: 0, positionMs = clip?.beginMs ?: 0L).toJson())
+                }
+                when (if (asAudio) BookKind.AUDIO else book.kind) {
                     BookKind.AUDIO -> {
                         val tracks = JSONArray()
                         book.tracks.forEachIndexed { i, t ->

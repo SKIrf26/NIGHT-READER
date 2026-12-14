@@ -43,6 +43,8 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.RecordVoiceOver
 import androidx.compose.material.icons.filled.Headphones
+import androidx.compose.material.icons.filled.GraphicEq
+import app.nightowl.gen.AudiobookMaker
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material3.AssistChip
@@ -134,6 +136,9 @@ fun ReaderScreen(nav: NavController, id: String) {
     var showSpeed by remember { mutableStateOf(false) }
     var more by remember { mutableStateOf(false) }
     var pairDialog by remember { mutableStateOf(0) } // 0 none, 1 switch/pair, 2 pick
+    var makeDialog by remember { mutableStateOf(false) }
+    val genState by AudiobookMaker.state.collectAsStateWithLifecycle()
+    if (makeDialog) MakeAudiobookDialog(book) { makeDialog = false }
     if (pairDialog != 0) PairDialog(nav, book, forcePick = pairDialog == 2) { pairDialog = 0 }
     var paraMenu by remember { mutableStateOf(-1) }
     var chrome by remember { mutableStateOf(true) }
@@ -236,12 +241,16 @@ fun ReaderScreen(nav: NavController, id: String) {
                             })
                             DropdownMenuItem(text = { Text("Search in book") }, leadingIcon = { Icon(Icons.Default.Search, null) },
                                 onClick = { more = false; showSearch = true })
+                            if (!AudiobookMaker.hasRealNarration(book)) DropdownMenuItem(
+                                text = { Text(makeAudiobookLabel(book, genState)) },
+                                leadingIcon = { Icon(Icons.Default.GraphicEq, null) },
+                                onClick = { more = false; makeDialog = true })
                             DropdownMenuItem(text = { Text(pairLabel(book)) }, leadingIcon = { Icon(Icons.Default.Headphones, null) },
                                 onClick = { more = false; pairDialog = 1 })
                             if (book.companionId != null) DropdownMenuItem(text = { Text("Change audiobook pairing…") },
                                 onClick = { more = false; pairDialog = 2 })
                             if (book.hasNarration) DropdownMenuItem(
-                                text = { Text(if (book.narrator) "Use a reading voice instead of the narrator" else "Use the recorded narrator") },
+                                text = { Text(if (book.narrator) "Read live with a voice instead of the recording" else "Play the recording") },
                                 leadingIcon = { Icon(Icons.Default.RecordVoiceOver, null) },
                                 onClick = {
                                     more = false
