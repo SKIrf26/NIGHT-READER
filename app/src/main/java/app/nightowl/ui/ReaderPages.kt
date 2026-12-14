@@ -71,13 +71,14 @@ fun readerTextStyle(s: app.nightowl.core.data.Settings, family: FontFamily, head
 
 /** Paragraph text with the spoken sentence and word marked, cut to [from]..[to]. */
 fun spokenText(p: String, from: Int, to: Int, cur: TtsCursor?, colors: PageColors): AnnotatedString = buildAnnotatedString {
-    val text = p.substring(from, to)
+    val a0 = from.coerceIn(0, p.length); val b0 = to.coerceIn(a0, p.length)
+    val text = p.substring(a0, b0)
     append(text)
     if (cur != null && cur.start in 0..p.length && cur.end in cur.start..p.length) {
-        val a = (cur.start - from).coerceIn(0, text.length); val b = (cur.end - from).coerceIn(0, text.length)
+        val a = (cur.start - a0).coerceIn(0, text.length); val b = (cur.end - a0).coerceIn(0, text.length)
         if (b > a) addStyle(SpanStyle(background = colors.highlight), a, b)
         if (cur.wordStart >= cur.start && cur.wordEnd in cur.wordStart..cur.end) {
-            val wa = (cur.wordStart - from).coerceIn(0, text.length); val wb = (cur.wordEnd - from).coerceIn(0, text.length)
+            val wa = (cur.wordStart - a0).coerceIn(0, text.length); val wb = (cur.wordEnd - a0).coerceIn(0, text.length)
             if (wb > wa) addStyle(SpanStyle(background = colors.word), wa, wb)
         }
     }
@@ -137,6 +138,7 @@ fun PagedChapter(
     cursor: TtsCursor?,
     follow: Boolean,
     target: PageTarget?,
+    anchor: PageTarget,
     turns: SharedFlow<Int>,
     highlightOf: (Int) -> Color?,
     onTargetUsed: () -> Unit,
@@ -164,15 +166,19 @@ fun PagedChapter(
         val style = baseText.merge(readerTextStyle(st, fontFamily, false))
         val contStyle = baseText.merge(readerTextStyle(st, fontFamily, false, continuation = true))
         val headingStyle = baseText.merge(readerTextStyle(st, fontFamily, true))
-        val pages by produceState<List<List<Frag>>?>(null, chapterKey, paras, wPx, hPx, style, padPx) {
+        val laid by produceState<Pair<List<String>, List<List<Frag>>>?>(null, chapterKey, paras, wPx, hPx, style, padPx) {
             value = null
-            value = withContext(Dispatchers.Default) {
-                paginate(TextMeasurer(resolver, density, dir, 0), paras, title, style, wPx, hPx, padPx,
+            val snapshot = paras
+            value = snapshot to withContext(Dispatchers.Default) {
+                paginate(TextMeasurer(resolver, density, dir, 0), snapshot, title, style, wPx, hPx, padPx,
                     with(density) { (fontSize * 0.2f).dp.roundToPx() }, headingStyle)
             }
         }
-        val pg = pages
-        if (pg == null) { CircularProgressIndicator(Modifier.align(Alignment.Center)); return@BoxWithConstraints }
+        val pair = laid
+        // only ever draw pages with the text they were laid out from (never a stale page with a new chapter's text)
+        if (pair == null || pair.first !== paras) { CircularProgressIndicator(Modifier.align(Alignment.Center)); return@BoxWithConstraints }
+        val pg = pair.second
+        val texts = pair.first
 
         // a blank page either side lets you swipe straight into the next or previous chapter
         val lead = if (hasPrev) 1 else 0
@@ -181,9 +187,10 @@ fun PagedChapter(
             val i = pg.indexOfLast { f -> f.any { it.para < para || (it.para == para && it.start <= offset) } }
             return (if (i < 0) 0 else i) + lead
         }
+        // open on the requested spot, or stay where the reader was if the pages were re-laid (font, rotation…)
         val initial = remember(pg) {
-            val t = target
-            when { t == null -> lead; t.atEnd -> lead + pg.size - 1; else -> pageOf(t.para, t.offset) }
+            val t = target ?: anchor
+            if (t.atEnd) lead + pg.size - 1 else pageOf(t.para, t.offset)
         }
         val pager = rememberPagerState(initialPage = initial) { total }
         val instant = st.pageAnim == "none"
@@ -241,7 +248,7 @@ fun PagedChapter(
                 } else {
                     Column(Modifier.fillMaxSize().padding(horizontal = margin.dp, vertical = st.marginV.dp)) {
                         frags.forEach { f ->
-                            val p = paras[f.para]
+                            val p = texts.getOrNull(f.para) ?: return@forEach
                             val hl = highlightOf(f.para)
                             Box {
                                 Text(

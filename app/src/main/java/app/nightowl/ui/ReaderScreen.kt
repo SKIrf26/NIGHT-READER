@@ -9,6 +9,7 @@ import android.net.Uri
 import android.view.KeyEvent
 import android.view.WindowManager
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.animateScrollBy
@@ -380,14 +381,16 @@ fun ReaderScreen(nav: NavController, id: String) {
             }
         },
     ) { pad ->
-        if (s.pageMode) Box(Modifier.padding(pad).fillMaxSize()) {
+        // pages sit behind the menus, so showing or hiding them never re-flows the text
+        if (s.pageMode) Box(Modifier.fillMaxSize().background(colors.bg)
+            .windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.systemBars)) {
             PagedChapter(
                 chapterKey = chapter, paras = ch?.paragraphs ?: emptyList(), title = ch?.title ?: "",
                 hasPrev = chapter > 0, hasNext = chapter < c.chapters.size - 1,
                 fontFamily = fontFamily, settings = s,
                 colors = colors, cursor = cursor?.takeIf { isThisBook && it.chapter == chapter },
                 follow = isThisBook && s.followTts && now.isPlaying,
-                target = pageTarget, turns = turns,
+                target = pageTarget, anchor = PageTarget(pagedPara, pagedOffset), turns = turns,
                 highlightOf = { i -> book.bookmarks.lastOrNull { it.highlightColor != 0 && it.position.chapter == chapter && it.position.paragraph == i }?.let { Color(it.highlightColor) } },
                 onTargetUsed = { pageTarget = null },
                 onVisible = { pp, off ->
