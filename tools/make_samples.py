@@ -22,6 +22,27 @@ def epub(path):
     z.close()
 epub(f"{out}/sample.epub")
 
+# a long book for the page-turning stress test: 4 chapters x 70 paragraphs
+def long_epub(path):
+    import random
+    r = random.Random(3)
+    words = "night owl river stone lantern whisper forest morning cold bright quiet garden window letter silver horse dream market winter candle bridge shadow mountain story voice harbor island anchor feather".split()
+    z = zipfile.ZipFile(path, "w")
+    z.writestr("mimetype", "application/epub+zip", compress_type=zipfile.ZIP_STORED)
+    z.writestr("META-INF/container.xml", '<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>')
+    items = "".join(f'<item id="c{i}" href="c{i}.xhtml" media-type="application/xhtml+xml"/>' for i in range(1, 5))
+    spine = "".join(f'<itemref idref="c{i}"/>' for i in range(1, 5))
+    z.writestr("OEBPS/content.opf", f'<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>Long Book (stress)</dc:title><dc:identifier id="id">long</dc:identifier></metadata><manifest>{items}</manifest><spine>{spine}</spine></package>')
+    for i in range(1, 5):
+        paras = []
+        for k in range(70):
+            n = r.randint(8, 120)
+            sent = " ".join(r.choice(words) for _ in range(n))
+            paras.append(f"<p>{sent.capitalize()}. Paragraph {k + 1} ends here.</p>")
+        z.writestr(f"OEBPS/c{i}.xhtml", f'<html xmlns="http://www.w3.org/1999/xhtml"><body><h1>Part {i}</h1>' + "".join(paras) + "</body></html>")
+    z.close()
+long_epub(f"{out}/long.epub")
+
 open(f"{out}/sample.txt", "w").write("\n\n".join(CH1 + CH2))
 open(f"{out}/sample.md", "w").write(f"# {CH1[0]}\n\n" + "\n\n".join(CH1[1:]) + f"\n\n# {CH2[0]}\n\n" + "\n\n".join(CH2[1:]))
 open(f"{out}/sample.html", "w").write("<html><head><title>The Quiet Night (HTML)</title></head><body>" + "".join(f"<h2>{c[0]}</h2>" + "".join(f"<p>{p}</p>" for p in c[1:]) for c in [CH1, CH2]) + "</body></html>")

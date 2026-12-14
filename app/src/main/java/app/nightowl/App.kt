@@ -9,6 +9,7 @@ import app.nightowl.wear.WearSync
 class App : Application() {
     override fun onCreate() {
         super.onCreate()
+        CrashLog.install(this)
         Library.init(this)
         Prefs.init(this)
         PlaybackHub.init(this)

@@ -36,6 +36,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import app.nightowl.CrashLog
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -126,6 +127,7 @@ fun AppRoot() {
         }
         CaptionOverlay()
         androidx.compose.material3.SnackbarHost(snack, Modifier.align(Alignment.BottomCenter).padding(bottom = 96.dp))
+        CrashReportDialog()
         }
     }
 }
@@ -277,3 +279,35 @@ fun rememberToggle(initial: Boolean = false) = remember { mutableStateOf(initial
 
 @Composable
 fun SpacerW(w: Int) = Spacer(Modifier.width(w.dp))
+
+
+/** After an unexpected stop: offer to send the saved error report. */
+@Composable
+private fun CrashReportDialog() {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    var report by remember { mutableStateOf(CrashLog.pending()) }
+    val r = report ?: return
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = { CrashLog.clear(); report = null },
+        title = { Text("Night Reader stopped unexpectedly") },
+        text = { Text("Sorry about that. A short error report was saved (no book text or personal info). " +
+            "Sending it lets the problem be fixed quickly.") },
+        confirmButton = {
+            androidx.compose.material3.TextButton(onClick = {
+                val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
+                    .putExtra(android.content.Intent.EXTRA_SUBJECT, "Night Reader crash report")
+                    .putExtra(android.content.Intent.EXTRA_TEXT, r)
+                runCatching { ctx.startActivity(android.content.Intent.createChooser(send, "Send crash report")) }
+                CrashLog.clear(); report = null
+            }) { Text("Send report") }
+        },
+        dismissButton = {
+            androidx.compose.material3.TextButton(onClick = {
+                val cm = ctx.getSystemService(android.content.ClipboardManager::class.java)
+                cm?.setPrimaryClip(android.content.ClipData.newPlainText("Night Reader crash report", r))
+                UiEvents.snackbar.tryEmit("Crash report copied")
+                CrashLog.clear(); report = null
+            }) { Text("Copy") }
+        },
+    )
+}

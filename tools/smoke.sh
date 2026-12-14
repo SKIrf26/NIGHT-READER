@@ -90,6 +90,27 @@ relaunch; tap_desc "Sample Audiobook" && shot g14-player 4 && {
   tap_desc "Chapters" && shot g18-parts; }
 relaunch; tap_desc "CBZ" partial && shot g17-comic 3
 relaunch; tap_desc "More" && sleep 1 && tap_desc "Settings" && sleep 2 && for i in 1 2 3 4 5 6 7 8; do adb shell input swipe $((W/2)) $((HH*3/4)) $((W/2)) $((HH/4)) 500; sleep 0.5; done && shot g19-settings-end 1
+# --- page-turning stress test on a long book ---
+if [ -f $S/long.epub ]; then
+  relaunch
+  adb push $S/long.epub /data/local/tmp/long.epub >/dev/null
+  adb shell "run-as $PKG sh -c 'mkdir -p files/incoming && cat /data/local/tmp/long.epub > files/incoming/long.epub'"
+  adb shell am start -n $PKG/app.nightowl.MainActivity -a android.intent.action.VIEW -d "file:///data/data/$PKG/files/incoming/long.epub"
+  sleep 9; shot s0-long-open 1
+  for i in $(seq 1 30); do adb shell input tap $((W*9/10)) $((HH/2)); sleep 0.35; done; shot s1-tapped-forward 1
+  for i in $(seq 1 12); do adb shell input swipe $((W*8/10)) $((HH/2)) $((W/10)) $((HH/2)) 120; sleep 0.4; done
+  for i in $(seq 1 8); do adb shell input swipe $((W/10)) $((HH/2)) $((W*8/10)) $((HH/2)) 120; sleep 0.4; done; shot s2-swiped 1
+  for i in 1 2 3 4 5; do adb shell input tap $((W/2)) $((HH/2)); sleep 0.8; done; shot s3-menus 1
+  tap_desc "Read aloud"; sleep 3
+  for i in $(seq 1 10); do adb shell input tap $((W*9/10)) $((HH/2)); sleep 0.8; done
+  for i in 1 2 3; do adb shell input tap $((W/10)) $((HH/2)); sleep 0.8; done; shot s4-reading-turning 1
+  adb shell input swipe $((W/2)) $((HH/3)) $((W/2)) $((HH/3)) 900; shot s5-longpress 1; adb shell input keyevent KEYCODE_BACK; sleep 1
+  adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1; sleep 4; shot s6-landscape 1
+  for i in $(seq 1 6); do adb shell input tap $((HH*9/10)) $((W/2)); sleep 0.5; done
+  adb shell settings put system user_rotation 0; sleep 3
+  for i in $(seq 1 40); do adb shell input tap $((W*9/10)) $((HH/2)); sleep 0.25; done; shot s7-end 1
+  echo "app alive after stress: $(adb shell pidof $PKG)"
+fi
 adb shell cmd notification list > $O/notifications.txt 2>&1 || true
 adb shell dumpsys media_session > $O/media_session.txt 2>&1 || true
 adb logcat -d > $O/logcat.txt
