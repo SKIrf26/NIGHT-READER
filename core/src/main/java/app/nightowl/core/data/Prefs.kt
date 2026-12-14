@@ -57,6 +57,10 @@ data class Settings(
     val appStyle: String = "midnight",          // classic | midnight | paper | dusk
     val keepPlayingAfterClose: Boolean = false,  // keep reading after the app is closed (not just the screen off)
     val smoothSpeech: Boolean = true,            // send a few sentences at a time = fewer pauses
+    // In-app captions for read-aloud books
+    val captionsOn: Boolean = false,
+    val captionSize: Int = 1,                    // 0 small, 1 medium, 2 large
+    val captionLift: Int = 0,                    // dp the caption box was dragged up from its default spot
 )
 
 object Prefs {
@@ -97,6 +101,7 @@ object Prefs {
         put("auto", s.autoImport); put("autoFolders", JSONArray(s.autoFolders)); put("autoDbx", s.autoDropbox)
         put("autoDbxPath", s.autoDropboxPath); put("autoDbxStream", s.autoDropboxStream)
         put("style", s.appStyle); put("keepPlaying", s.keepPlayingAfterClose); put("smooth", s.smoothSpeech)
+        put("cc", s.captionsOn); put("ccSize", s.captionSize); put("ccLift", s.captionLift)
     }
 
     private fun decode(o: JSONObject): Settings {
@@ -145,6 +150,9 @@ object Prefs {
             appStyle = o.optString("style", d.appStyle),
             keepPlayingAfterClose = o.optBoolean("keepPlaying", d.keepPlayingAfterClose),
             smoothSpeech = o.optBoolean("smooth", d.smoothSpeech),
+            captionsOn = o.optBoolean("cc", d.captionsOn),
+            captionSize = o.optInt("ccSize", d.captionSize),
+            captionLift = o.optInt("ccLift", d.captionLift),
         )
     }
 }

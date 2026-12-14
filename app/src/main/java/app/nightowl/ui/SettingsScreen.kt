@@ -110,6 +110,18 @@ fun SettingsScreen(nav: NavController) {
             Text("Off: backing out of Night Reader or swiping it away stops the book. Turning the screen off or going " +
                 "to another app never stops it.", style = MaterialTheme.typography.bodySmall)
 
+            Section("Captions")
+            Toggle("Show captions while a book is read aloud", s.captionsOn) { v -> set { it.copy(captionsOn = v) } }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("Small", "Medium", "Large").forEachIndexed { i, n ->
+                    FilterChip(selected = s.captionSize == i, onClick = { set { it.copy(captionSize = i) } }, label = { Text(n) })
+                }
+            }
+            TextButton(onClick = { set { it.copy(captionLift = 0) } }) { Text("Move captions back to the bottom") }
+            Text("Shows the sentence being spoken with the current word highlighted. Use the CC button in the reader, " +
+                "or the CC pill in the corner of any screen, to turn them on or off. Drag the ≡ handle to move the box.",
+                style = MaterialTheme.typography.bodySmall)
+
             Section("Auto-import")
             AutoImportSettings(onChooseDropboxFolder = { nav.navigate("dropbox") })
 

@@ -123,6 +123,7 @@ fun AppRoot() {
                 composable("dropbox") { DropboxScreen(nav) }
             }
         }
+        CaptionOverlay()
         androidx.compose.material3.SnackbarHost(snack, Modifier.align(Alignment.BottomCenter).padding(bottom = 96.dp))
         }
     }

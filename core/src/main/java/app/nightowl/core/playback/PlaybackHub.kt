@@ -100,6 +100,9 @@ object PlaybackHub {
     val now: StateFlow<NowPlaying> = _now
     private val _cursor = MutableStateFlow<TtsCursor?>(null)
     val cursor: StateFlow<TtsCursor?> = _cursor
+    private val _caption = MutableStateFlow<CaptionLine?>(null)
+    /** The sentence being read aloud right now, for the in-app captions. Null for audiobooks / when idle. */
+    val caption: StateFlow<CaptionLine?> = _caption
     private val _sleep = MutableStateFlow(SleepState())
     val sleep: StateFlow<SleepState> = _sleep
     private val _message = MutableStateFlow<String?>(null)
@@ -127,6 +130,7 @@ object PlaybackHub {
         Library.init(app)
         Prefs.init(app)
         startTicker()
+        scope.launch { _cursor.collect { _caption.value = captionFor(it) } }
     }
 
     val currentBookId: String? get() = book?.id
@@ -647,4 +651,28 @@ object PlaybackHub {
             v.vibrate(VibrationEffect.createOneShot(120, VibrationEffect.DEFAULT_AMPLITUDE))
         }
     }
+
+    private fun captionFor(c: TtsCursor?): CaptionLine? {
+        if (c == null || book?.kind != BookKind.EBOOK) return null
+        val para = content?.chapters?.getOrNull(c.chapter)?.paragraphs?.getOrNull(c.paragraph) ?: return null
+        var a = c.start.coerceIn(0, para.length); var b = c.end.coerceIn(a, para.length)
+        // "Smoother reading" sends several sentences at once; caption just the one with the current word.
+        if (b - a > 180 && c.wordStart in a until b) {
+            val bi = java.text.BreakIterator.getSentenceInstance()
+            bi.setText(para)
+            val s0 = bi.preceding(c.wordStart + 1).takeIf { x -> x != java.text.BreakIterator.DONE } ?: a
+            val e0 = bi.following(c.wordStart).takeIf { x -> x != java.text.BreakIterator.DONE } ?: b
+            a = maxOf(a, s0); b = minOf(b, e0)
+        }
+        val raw = para.substring(a, b)
+        val lead = raw.length - raw.trimStart().length
+        val text = raw.trim()
+        if (text.isEmpty()) return null
+        val ws = if (c.wordStart >= 0) c.wordStart - a - lead else -1
+        val we = if (c.wordEnd >= 0) c.wordEnd - a - lead else -1
+        return CaptionLine(text, if (ws in 0 until text.length) ws else -1, if (we in 1..text.length && ws >= 0) we else -1)
+    }
 }
+
+/** One caption: the sentence being read and, when the voice reports it, the word being spoken (indices into [text]). */
+data class CaptionLine(val text: String, val wordStart: Int = -1, val wordEnd: Int = -1)

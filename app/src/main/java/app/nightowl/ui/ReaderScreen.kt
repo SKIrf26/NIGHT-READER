@@ -216,6 +216,7 @@ fun ReaderScreen(nav: NavController, id: String) {
                     }
                 },
                 actions = {
+                    CaptionButton()
                     app.nightowl.cast.CastButton()
                     IconButton(onClick = { showToc = true }) { Icon(Icons.AutoMirrored.Filled.List, "Contents") }
                     IconButton(onClick = { showLook = true }) { Icon(Icons.Default.FormatSize, "Appearance") }
