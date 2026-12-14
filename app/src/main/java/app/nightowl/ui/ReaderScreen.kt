@@ -165,6 +165,7 @@ fun ReaderScreen(nav: NavController, id: String) {
         onDispose { w?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
     }
 
+    DisposableEffect(Unit) { ReaderOnScreen.open = true; onDispose { ReaderOnScreen.open = false } }
     // Full screen, rotation lock and the reader's own brightness
     val activity = ctx as? Activity
     DisposableEffect(s.fullScreen) {

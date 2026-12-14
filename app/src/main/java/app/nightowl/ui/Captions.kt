@@ -53,6 +53,9 @@ import app.nightowl.core.playback.PlaybackHub
 import kotlin.math.roundToInt
 
 private val captionSizes = listOf(17.sp, 22.sp, 28.sp)
+
+/** True while the reader is on screen: it has its own CC button, so the floating pill stays out of the text. */
+object ReaderOnScreen { var open by androidx.compose.runtime.mutableStateOf(false) }
 private val captionSizeNames = listOf("Small", "Medium", "Large")
 
 /** True when the book that's loaded is read aloud (so it has text to caption). */
@@ -104,6 +107,7 @@ fun BoxScope.CaptionOverlay(bottomPad: Int = 88) {
     val liftPx = with(density) { s.captionLift.dp.toPx() } + drag
 
     if (!s.captionsOn) {
+        if (ReaderOnScreen.open) return
         Box(
             Modifier.align(Alignment.BottomStart).navigationBarsPadding()
                 .padding(start = 12.dp, bottom = (bottomPad + 8).dp)
