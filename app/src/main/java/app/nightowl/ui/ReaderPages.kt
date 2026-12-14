@@ -56,6 +56,19 @@ data class Frag(val para: Int, val start: Int, val end: Int, val heading: Boolea
 /** Where the paged reader should open: a paragraph + offset, or the chapter's last page. */
 data class PageTarget(val para: Int, val offset: Int = 0, val atEnd: Boolean = false)
 
+/** The reader's text style from the reading settings ([continuation] = a paragraph's later piece: no indent). */
+fun readerTextStyle(s: app.nightowl.core.data.Settings, family: FontFamily, heading: Boolean, continuation: Boolean = false): TextStyle =
+    TextStyle(
+        fontFamily = family,
+        fontSize = (if (heading) s.fontSize + 6 else s.fontSize).sp,
+        fontWeight = if (heading) FontWeight.Bold else if (s.boldText) FontWeight.SemiBold else FontWeight.Normal,
+        lineHeight = s.lineHeight.em,
+        letterSpacing = s.letterSpacing.em,
+        textAlign = if (s.justify && !heading) TextAlign.Justify else TextAlign.Start,
+        textIndent = if (s.indent && !heading && !continuation) androidx.compose.ui.text.style.TextIndent(firstLine = 1.6.em) else null,
+        hyphens = if (s.hyphenate) androidx.compose.ui.text.style.Hyphens.Auto else androidx.compose.ui.text.style.Hyphens.None,
+    )
+
 /** Paragraph text with the spoken sentence and word marked, cut to [from]..[to]. */
 fun spokenText(p: String, from: Int, to: Int, cur: TtsCursor?, colors: PageColors): AnnotatedString = buildAnnotatedString {
     val text = p.substring(from, to)
@@ -119,10 +132,7 @@ fun PagedChapter(
     hasPrev: Boolean,
     hasNext: Boolean,
     fontFamily: FontFamily,
-    fontSize: Int,
-    lineHeight: Float,
-    justify: Boolean,
-    margin: Int,
+    settings: app.nightowl.core.data.Settings,
     colors: PageColors,
     cursor: TtsCursor?,
     follow: Boolean,
@@ -139,17 +149,21 @@ fun PagedChapter(
     footer: String,
     menu: @Composable (para: Int) -> Unit,
 ) {
+    val st = settings
+    val fontSize = st.fontSize
+    val margin = st.margin
     val density = LocalDensity.current
     val resolver = LocalFontFamilyResolver.current
     val dir = LocalLayoutDirection.current
     val baseText = LocalTextStyle.current
     BoxWithConstraints(Modifier.fillMaxSize().background(colors.bg)) {
+        val footerOn = footer.isNotBlank() || st.footPage
         val wPx = with(density) { (maxWidth - (margin * 2).dp).roundToPx() }.coerceAtLeast(100)
-        val hPx = with(density) { (maxHeight - 56.dp).roundToPx() }.coerceAtLeast(100) // room for the page number
-        val padPx = with(density) { (fontSize * 0.45f).dp.roundToPx() }
-        val style = baseText.merge(TextStyle(fontFamily = fontFamily, fontSize = fontSize.sp, lineHeight = lineHeight.em,
-            textAlign = if (justify) TextAlign.Justify else TextAlign.Start))
-        val headingStyle = style.merge(TextStyle(fontSize = (fontSize + 6).sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Start))
+        val hPx = with(density) { (maxHeight - (st.marginV * 2).dp - (if (footerOn) 32.dp else 4.dp)).roundToPx() }.coerceAtLeast(100)
+        val padPx = with(density) { (fontSize * st.paraSpacing / 2f).dp.roundToPx() }
+        val style = baseText.merge(readerTextStyle(st, fontFamily, false))
+        val contStyle = baseText.merge(readerTextStyle(st, fontFamily, false, continuation = true))
+        val headingStyle = baseText.merge(readerTextStyle(st, fontFamily, true))
         val pages by produceState<List<List<Frag>>?>(null, chapterKey, paras, wPx, hPx, style, padPx) {
             value = null
             value = withContext(Dispatchers.Default) {
@@ -172,6 +186,8 @@ fun PagedChapter(
             when { t == null -> lead; t.atEnd -> lead + pg.size - 1; else -> pageOf(t.para, t.offset) }
         }
         val pager = rememberPagerState(initialPage = initial) { total }
+        val instant = st.pageAnim == "none"
+        suspend fun goTo(p: Int) { if (instant) pager.scrollToPage(p) else pager.animateScrollToPage(p) }
         val scope = rememberCoroutineScope()
         LaunchedEffect(pg) { onTargetUsed() }
         LaunchedEffect(target, pg) {
@@ -190,21 +206,32 @@ fun PagedChapter(
             val c = cursor ?: return@LaunchedEffect
             if (!follow) return@LaunchedEffect
             val want = pageOf(c.paragraph, c.start)
-            if (want != pager.currentPage) pager.animateScrollToPage(want)
+            if (want != pager.currentPage) goTo(want)
         }
         LaunchedEffect(turns, pg) {
-            turns.collect { d -> pager.animateScrollToPage((pager.currentPage + d).coerceIn(0, total - 1)) }
+            turns.collect { d -> goTo((pager.currentPage + d).coerceIn(0, total - 1)) }
         }
-        fun turn(d: Int) = scope.launch { pager.animateScrollToPage((pager.currentPage + d).coerceIn(0, total - 1)) }
+        fun turn(d: Int) = scope.launch { goTo((pager.currentPage + d).coerceIn(0, total - 1)) }
+        fun zone(o: Offset, w: Int, h: Int): Int {
+            val x = o.x / w; val y = o.y / h
+            val z = when (st.tapZones) {
+                "sides" -> if (x < 0.28f) -1 else if (x > 0.72f) 1 else 0
+                "topbottom" -> if (y < 0.3f) -1 else if (y > 0.7f) 1 else 0
+                "anywhere" -> if (x in 0.3f..0.7f && y in 0.3f..0.7f) 0 else 1
+                else -> 0
+            }
+            return if (st.tapSwap) -z else z
+        }
 
-        HorizontalPager(pager, Modifier.fillMaxSize(), beyondViewportPageCount = 1) { index ->
+        HorizontalPager(pager, Modifier.fillMaxSize(), beyondViewportPageCount = 1, userScrollEnabled = st.swipeTurn) { index ->
             val frags = pg.getOrNull(index - lead)
             val fragTops = remember(index) { mutableStateMapOf<Int, Pair<Float, Float>>() }
             fun paraAt(o: Offset): Int? = fragTops.entries.firstOrNull { (_, r) -> o.y >= r.first && o.y <= r.second }?.key
-            Box(Modifier.fillMaxSize().pointerInput(frags) {
+            Box(Modifier.fillMaxSize().pointerInput(frags, st.tapZones, st.tapSwap, st.middleTap, st.doubleTap) {
                 detectTapGestures(
-                    onTap = { o -> when { o.x < size.width * 0.28f -> turn(-1); o.x > size.width * 0.72f -> turn(1); else -> onMiddleTap() } },
-                    onDoubleTap = { o -> paraAt(o)?.let(onDoubleTap) },
+                    onTap = { o -> when (val z = zone(o, size.width, size.height)) { 0 -> if (st.middleTap == "menu") onMiddleTap(); else -> turn(z) } },
+                    // without a double-tap action, single taps turn pages instantly instead of waiting to see if a second tap comes
+                    onDoubleTap = if (st.doubleTap == "read") ({ o: Offset -> paraAt(o)?.let(onDoubleTap); Unit }) else null,
                     onLongPress = { o -> paraAt(o)?.let(onLongPress) },
                 )
             }) {
@@ -212,7 +239,7 @@ fun PagedChapter(
                     Text(if (index < lead) "‹ Previous chapter" else "Next chapter ›", color = colors.text.copy(alpha = 0.5f),
                         modifier = Modifier.align(Alignment.Center))
                 } else {
-                    Column(Modifier.fillMaxSize().padding(horizontal = margin.dp, vertical = 16.dp)) {
+                    Column(Modifier.fillMaxSize().padding(horizontal = margin.dp, vertical = st.marginV.dp)) {
                         frags.forEach { f ->
                             val p = paras[f.para]
                             val hl = highlightOf(f.para)
@@ -220,11 +247,11 @@ fun PagedChapter(
                                 Text(
                                     spokenText(p, f.start, f.end, cursor?.takeIf { it.paragraph == f.para }, colors),
                                     color = colors.text,
-                                    style = if (f.heading) headingStyle else style,
+                                    style = if (f.heading) headingStyle else if (f.start > 0) contStyle else style,
                                     modifier = Modifier.fillMaxWidth()
                                         .background(hl ?: Color.Transparent)
                                         .onGloballyPositioned { c ->
-                                            val top = c.positionInParent().y + with(density) { 16.dp.toPx() }
+                                            val top = c.positionInParent().y + with(density) { st.marginV.dp.toPx() }
                                             fragTops[f.para] = top to top + c.size.height
                                         }
                                         .padding(vertical = with(density) { padPx.toDp() }),
@@ -236,10 +263,13 @@ fun PagedChapter(
                 }
             }
         }
-        Text(
-            if (pager.currentPage in lead until lead + pg.size) "${pager.currentPage - lead + 1} / ${pg.size}  ·  $footer" else footer,
-            color = colors.text.copy(alpha = 0.55f), style = MaterialTheme.typography.bodySmall,
-            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 14.dp),
+        if (footerOn) Text(
+            listOfNotNull(
+                if (st.footPage && pager.currentPage in lead until lead + pg.size) "${pager.currentPage - lead + 1} / ${pg.size}" else null,
+                footer.ifBlank { null },
+            ).joinToString("  ·  "),
+            color = colors.text.copy(alpha = 0.55f), style = MaterialTheme.typography.bodySmall, maxLines = 1,
+            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp, start = 16.dp, end = 16.dp),
         )
     }
 }

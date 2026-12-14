@@ -165,3 +165,33 @@ fun NightTheme(content: @Composable () -> Unit) {
     if (s.theme == "black") scheme = scheme.copy(background = Color.Black, surface = Color.Black)
     MaterialTheme(colorScheme = scheme, content = content)
 }
+
+/** Reader fonts: the look's own serif/sans, the bundled book fonts, and the system ones. */
+val ReaderFonts = listOf(
+    "serif" to "Book serif", "sans" to "Clean sans", "cormorant" to "Cormorant", "newsreader" to "Newsreader",
+    "sourcesans" to "Source Sans", "manrope" to "Manrope", "inter" to "Inter", "mono" to "Mono", "cursive" to "Script",
+)
+
+fun readerFont(id: String, styleId: String): FontFamily = when (id) {
+    "sans" -> readerSans(styleId)
+    "cormorant" -> Cormorant
+    "newsreader" -> NewsreaderFont
+    "sourcesans" -> SourceSans
+    "manrope" -> ManropeFont
+    "inter" -> InterFont
+    "mono" -> FontFamily.Monospace
+    "cursive" -> FontFamily.Cursive
+    else -> readerSerif(styleId)
+}
+
+/** Page colours with the reader's own colour choices applied on top of the theme. */
+fun readerColors(s: app.nightowl.core.data.Settings, systemDark: Boolean): PageColors {
+    val base = pageColors(s.theme, systemDark, s.appStyle)
+    val hl = if (s.customHighlight != 0L) Color(s.customHighlight.toInt()) else null
+    return base.copy(
+        bg = if (s.customBg != 0L) Color(s.customBg.toInt()) else base.bg,
+        text = if (s.customText != 0L) Color(s.customText.toInt()) else base.text,
+        highlight = hl?.copy(alpha = 0.30f) ?: base.highlight,
+        word = hl?.copy(alpha = 0.70f) ?: base.word,
+    )
+}

@@ -57,6 +57,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -126,7 +127,7 @@ fun ReaderScreen(nav: NavController, id: String) {
         return
     }
     val c = content!!
-    val colors = pageColors(s.theme, isSystemInDarkTheme())
+    val colors = readerColors(s, isSystemInDarkTheme())
     var chapter by remember { mutableIntStateOf(book.position.chapter.coerceIn(0, (c.chapters.size - 1).coerceAtLeast(0))) }
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = book.position.paragraph + 1)
     var showToc by remember { mutableStateOf(false) }
@@ -162,13 +163,53 @@ fun ReaderScreen(nav: NavController, id: String) {
         onDispose { w?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
     }
 
+    // Full screen, rotation lock and the reader's own brightness
+    val activity = ctx as? Activity
+    DisposableEffect(s.fullScreen) {
+        val w = activity?.window
+        val ctl = w?.let { androidx.core.view.WindowCompat.getInsetsController(it, it.decorView) }
+        if (s.fullScreen) {
+            ctl?.systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            ctl?.hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+        }
+        onDispose { ctl?.show(androidx.core.view.WindowInsetsCompat.Type.systemBars()) }
+    }
+    DisposableEffect(s.orientation) {
+        activity?.requestedOrientation = when (s.orientation) {
+            "portrait" -> android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+            "landscape" -> android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            else -> android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        }
+        onDispose { activity?.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }
+    }
+    DisposableEffect(s.readerBrightness) {
+        activity?.window?.let { w -> w.attributes = w.attributes.apply {
+            screenBrightness = if (s.readerBrightness < 0) WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE else s.readerBrightness.coerceAtLeast(0.01f) } }
+        onDispose { activity?.window?.let { w -> w.attributes = w.attributes.apply { screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE } } }
+    }
+    // status line: clock and battery
+    val clock by produceState("", s.footClock) {
+        while (s.footClock) {
+            value = java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date())
+            kotlinx.coroutines.delay(15_000)
+        }
+    }
+    val battery by produceState(0, s.footBattery) {
+        while (s.footBattery) {
+            value = (ctx.getSystemService(Context.BATTERY_SERVICE) as android.os.BatteryManager)
+                .getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY)
+            kotlinx.coroutines.delay(60_000)
+        }
+    }
+
     // Volume keys page turning
-    DisposableEffect(s.volumeKeysTurnPages, s.pageMode) {
+    DisposableEffect(s.volumeKeysTurnPages, s.pageMode, s.volumeKeysReverse) {
         if (s.volumeKeysTurnPages) KeyBus.handler = { key ->
-            if (s.pageMode) turns.tryEmit(if (key == KeyEvent.KEYCODE_VOLUME_DOWN) 1 else -1)
+            val fwd = (key == KeyEvent.KEYCODE_VOLUME_DOWN) != s.volumeKeysReverse
+            if (s.pageMode) turns.tryEmit(if (fwd) 1 else -1)
             else scope.launch {
                 val delta = listState.layoutInfo.viewportSize.height * 0.85f
-                listState.animateScrollBy(if (key == KeyEvent.KEYCODE_VOLUME_DOWN) delta else -delta)
+                listState.animateScrollBy(if (fwd) delta else -delta)
             }
             true
         }
@@ -216,12 +257,7 @@ fun ReaderScreen(nav: NavController, id: String) {
         else PlaybackHub.readFrom(chapter, first)
     }
 
-    val fontFamily = when (s.fontFamily) {
-        "sans" -> readerSans(s.appStyle)
-        "mono" -> FontFamily.Monospace
-        "cursive" -> FontFamily.Cursive
-        else -> readerSerif(s.appStyle)
-    }
+    val fontFamily = readerFont(s.fontFamily, s.appStyle)
     val ch = c.chapters.getOrNull(chapter)
 
     val paraMenuFor: @Composable (Int) -> Unit = { i ->
@@ -313,6 +349,7 @@ fun ReaderScreen(nav: NavController, id: String) {
                                 })
                             DropdownMenuItem(text = { Text("Voice for this book…") }, onClick = { more = false; nav.navigate("voices") })
                             if (hasPdf) DropdownMenuItem(text = { Text("Original PDF pages") }, onClick = { more = false; nav.navigate("pdf/$id") })
+                            DropdownMenuItem(text = { Text("Reading settings…") }, onClick = { more = false; nav.navigate("reading") })
                             DropdownMenuItem(text = { Text("Settings") }, onClick = { more = false; nav.navigate("settings") })
                         }
                     }
@@ -347,25 +384,33 @@ fun ReaderScreen(nav: NavController, id: String) {
             PagedChapter(
                 chapterKey = chapter, paras = ch?.paragraphs ?: emptyList(), title = ch?.title ?: "",
                 hasPrev = chapter > 0, hasNext = chapter < c.chapters.size - 1,
-                fontFamily = fontFamily, fontSize = s.fontSize, lineHeight = s.lineHeight, justify = s.justify, margin = s.margin,
+                fontFamily = fontFamily, settings = s,
                 colors = colors, cursor = cursor?.takeIf { isThisBook && it.chapter == chapter },
                 follow = isThisBook && s.followTts && now.isPlaying,
                 target = pageTarget, turns = turns,
                 highlightOf = { i -> book.bookmarks.lastOrNull { it.highlightColor != 0 && it.position.chapter == chapter && it.position.paragraph == i }?.let { Color(it.highlightColor) } },
                 onTargetUsed = { pageTarget = null },
-                onVisible = { pp, off -> pagedPara = pp; pagedOffset = off },
+                onVisible = { pp, off ->
+                    if (s.autoHideMenus && (pp != pagedPara || off != pagedOffset)) chrome = false
+                    pagedPara = pp; pagedOffset = off
+                },
                 onPrevChapter = { chapter -= 1; pageTarget = PageTarget(0, atEnd = true) },
                 onNextChapter = { chapter += 1; pageTarget = PageTarget(0) },
                 onMiddleTap = { chrome = !chrome },
                 onDoubleTap = { i -> PlaybackHub.readFrom(chapter, i) },
                 onLongPress = { i -> paraMenu = i },
-                footer = "${(book.progress * 100).toInt()}%",
+                footer = listOfNotNull(
+                    if (s.footPercent) "${(book.progress * 100).toInt()}%" else null,
+                    if (s.footChapter) ch?.title?.take(40) else null,
+                    if (s.footClock) clock else null,
+                    if (s.footBattery) "$battery%" else null,
+                ).joinToString("  ·  "),
                 menu = { i -> paraMenuFor(i) },
             )
         } else LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize().background(colors.bg).padding(pad),
-            contentPadding = PaddingValues(horizontal = s.margin.dp, vertical = 16.dp),
+            contentPadding = PaddingValues(horizontal = s.margin.dp, vertical = s.marginV.dp),
         ) {
             item {
                 Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -396,11 +441,7 @@ fun ReaderScreen(nav: NavController, id: String) {
                     Text(
                         text,
                         color = colors.text,
-                        fontFamily = fontFamily,
-                        fontSize = (if (isHeading) s.fontSize + 6 else s.fontSize).sp,
-                        fontWeight = if (isHeading) FontWeight.Bold else FontWeight.Normal,
-                        lineHeight = s.lineHeight.em,
-                        textAlign = if (s.justify && !isHeading) TextAlign.Justify else TextAlign.Start,
+                        style = LocalTextStyle.current.merge(readerTextStyle(s, fontFamily, isHeading)),
                         modifier = Modifier
                             .fillMaxWidth()
                             .background(if (hl != null) Color(hl.highlightColor) else Color.Transparent)
@@ -409,7 +450,7 @@ fun ReaderScreen(nav: NavController, id: String) {
                                 onDoubleClick = { PlaybackHub.readFrom(chapter, i) },
                                 onLongClick = { paraMenu = i },
                             )
-                            .padding(vertical = (s.fontSize * 0.45f).dp),
+                            .padding(vertical = (s.fontSize * s.paraSpacing / 2f).dp),
                     )
                     paraMenuFor(i)
                 }
@@ -430,7 +471,7 @@ fun ReaderScreen(nav: NavController, id: String) {
         showToc = false; goChapter(chI, para)
     }
     if (showSearch) SearchSheet(c, onDismiss = { showSearch = false }) { chI, para -> showSearch = false; goChapter(chI, para) }
-    if (showLook) AppearanceSheet { showLook = false }
+    if (showLook) AppearanceSheet(onMore = { showLook = false; nav.navigate("reading") }) { showLook = false }
     if (showSleep) SleepTimerSheet { showSleep = false }
     if (showSpeed) SpeedSheet(if (isThisBook) now.speed else s.speed) { showSpeed = false }
 }
@@ -516,7 +557,7 @@ private fun SearchSheet(c: BookContent, onDismiss: () -> Unit, onGo: (Int, Int) 
 }
 
 @Composable
-fun AppearanceSheet(onDismiss: () -> Unit) {
+fun AppearanceSheet(onMore: (() -> Unit)? = null, onDismiss: () -> Unit) {
     val s by Prefs.settings.collectAsStateWithLifecycle()
     val ctx = LocalContext.current
     var brightness by remember { mutableStateOf(-1f) }
@@ -532,7 +573,7 @@ fun AppearanceSheet(onDismiss: () -> Unit) {
             }
             Text("Font")
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("serif" to "Serif", "sans" to "Sans", "mono" to "Mono", "cursive" to "Script").forEach { (k, l) ->
+                ReaderFonts.forEach { (k, l) ->
                     FilterChip(s.fontFamily == k, { Prefs.update { it.copy(fontFamily = k) } }, label = { Text(l) })
                 }
             }
@@ -543,15 +584,19 @@ fun AppearanceSheet(onDismiss: () -> Unit) {
             Text("Margins ${s.margin}")
             Slider(s.margin.toFloat(), { v -> Prefs.update { it.copy(margin = v.toInt()) } }, valueRange = 4f..64f)
             Text("Screen brightness")
-            Slider(if (brightness < 0) 0.5f else brightness, { v ->
-                brightness = v
-                (ctx as? Activity)?.window?.let { w -> w.attributes = w.attributes.apply { screenBrightness = v.coerceAtLeast(0.01f) } }
-            }, valueRange = 0f..1f)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Slider(if (s.readerBrightness < 0) 0.5f else s.readerBrightness, { v -> Prefs.update { it.copy(readerBrightness = v) } },
+                    valueRange = 0f..1f, modifier = Modifier.weight(1f))
+                FilterChip(s.readerBrightness < 0, { Prefs.update { it.copy(readerBrightness = -1f) } }, label = { Text("Auto") })
+            }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Justify text", Modifier.weight(1f)); Switch(s.justify, { v -> Prefs.update { it.copy(justify = v) } })
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Follow the voice (auto-scroll)", Modifier.weight(1f)); Switch(s.followTts, { v -> Prefs.update { it.copy(followTts = v) } })
+            }
+            if (onMore != null) androidx.compose.material3.OutlinedButton(onClick = onMore, modifier = Modifier.fillMaxWidth()) {
+                Text("All reading settings: taps, swipes, colours, full screen…")
             }
             Text("Page turning")
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

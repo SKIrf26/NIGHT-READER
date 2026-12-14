@@ -60,6 +60,10 @@ fun SettingsScreen(nav: NavController) {
             Section("Look")
             LookPicker()
 
+            OutlinedButton(onClick = { nav.navigate("reading") }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                Text("Reading settings: page turning, taps, fonts, colours, full screen")
+            }
+
             Section("Falling asleep")
             Text("Default sleep timer: ${s.sleepDefaultMin} min")
             Slider(s.sleepDefaultMin.toFloat(), { v -> set { it.copy(sleepDefaultMin = v.toInt()) } }, valueRange = 5f..120f)

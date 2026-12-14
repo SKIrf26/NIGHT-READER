@@ -45,6 +45,35 @@ data class Settings(
     val followTts: Boolean = true,
     val volumeKeysTurnPages: Boolean = false,
     val pageMode: Boolean = true,        // turn pages (swipe / tap the edges) instead of one long scroll
+    // Page turning (reader)
+    val tapZones: String = "sides",      // sides | topbottom | anywhere | off
+    val tapSwap: Boolean = false,        // left-handed: swap back / forward zones
+    val middleTap: String = "menu",      // menu | none
+    val swipeTurn: Boolean = true,
+    val pageAnim: String = "slide",      // slide | none
+    val volumeKeysReverse: Boolean = false,
+    val doubleTap: String = "read",      // read | none
+    // Display
+    val fullScreen: Boolean = false,     // hide status + navigation bars while reading
+    val autoHideMenus: Boolean = true,   // hide the reader controls once you turn a page
+    val orientation: String = "auto",    // auto | portrait | landscape
+    val readerBrightness: Float = -1f,   // -1 = follow the system
+    val footPage: Boolean = true,
+    val footPercent: Boolean = true,
+    val footChapter: Boolean = false,
+    val footClock: Boolean = false,
+    val footBattery: Boolean = false,
+    // Text
+    val boldText: Boolean = false,
+    val letterSpacing: Float = 0f,       // em
+    val paraSpacing: Float = 0.9f,       // em between paragraphs
+    val indent: Boolean = false,         // first-line indent
+    val hyphenate: Boolean = true,
+    val marginV: Int = 16,               // dp top & bottom
+    // Colours (0 = use the theme's)
+    val customText: Long = 0L,
+    val customBg: Long = 0L,
+    val customHighlight: Long = 0L,
     val librarySort: String = "recent",
     val libraryGrid: Boolean = true,
     val dropboxSync: Boolean = true,
@@ -104,6 +133,12 @@ object Prefs {
         put("theme", s.theme); put("fontSize", s.fontSize); put("font", s.fontFamily)
         put("lineHeight", s.lineHeight.toDouble()); put("margin", s.margin); put("justify", s.justify)
         put("screenOn", s.keepScreenOn); put("follow", s.followTts); put("volKeys", s.volumeKeysTurnPages); put("pages", s.pageMode)
+        put("tz", s.tapZones); put("tzSwap", s.tapSwap); put("midTap", s.middleTap); put("swipe", s.swipeTurn); put("anim", s.pageAnim)
+        put("volRev", s.volumeKeysReverse); put("dbl", s.doubleTap); put("full", s.fullScreen); put("autoHide", s.autoHideMenus)
+        put("orient", s.orientation); put("bright", s.readerBrightness.toDouble()); put("fPage", s.footPage); put("fPct", s.footPercent)
+        put("fCh", s.footChapter); put("fClock", s.footClock); put("fBat", s.footBattery); put("bold", s.boldText)
+        put("letter", s.letterSpacing.toDouble()); put("paraSp", s.paraSpacing.toDouble()); put("indent", s.indent); put("hyph", s.hyphenate)
+        put("marginV", s.marginV); put("cText", s.customText); put("cBg", s.customBg); put("cHl", s.customHighlight)
         put("sort", s.librarySort); put("grid", s.libraryGrid); put("dbxSync", s.dropboxSync)
         put("auto", s.autoImport); put("autoFolders", JSONArray(s.autoFolders)); put("autoDbx", s.autoDropbox)
         put("autoDbxPath", s.autoDropboxPath); put("autoDbxStream", s.autoDropboxStream)
@@ -148,6 +183,31 @@ object Prefs {
             followTts = o.optBoolean("follow", d.followTts),
             volumeKeysTurnPages = o.optBoolean("volKeys", d.volumeKeysTurnPages),
             pageMode = o.optBoolean("pages", d.pageMode),
+            tapZones = o.optString("tz", d.tapZones),
+            tapSwap = o.optBoolean("tzSwap", d.tapSwap),
+            middleTap = o.optString("midTap", d.middleTap),
+            swipeTurn = o.optBoolean("swipe", d.swipeTurn),
+            pageAnim = o.optString("anim", d.pageAnim),
+            volumeKeysReverse = o.optBoolean("volRev", d.volumeKeysReverse),
+            doubleTap = o.optString("dbl", d.doubleTap),
+            fullScreen = o.optBoolean("full", d.fullScreen),
+            autoHideMenus = o.optBoolean("autoHide", d.autoHideMenus),
+            orientation = o.optString("orient", d.orientation),
+            readerBrightness = o.optDouble("bright", d.readerBrightness.toDouble()).toFloat(),
+            footPage = o.optBoolean("fPage", d.footPage),
+            footPercent = o.optBoolean("fPct", d.footPercent),
+            footChapter = o.optBoolean("fCh", d.footChapter),
+            footClock = o.optBoolean("fClock", d.footClock),
+            footBattery = o.optBoolean("fBat", d.footBattery),
+            boldText = o.optBoolean("bold", d.boldText),
+            letterSpacing = o.optDouble("letter", d.letterSpacing.toDouble()).toFloat(),
+            paraSpacing = o.optDouble("paraSp", d.paraSpacing.toDouble()).toFloat(),
+            indent = o.optBoolean("indent", d.indent),
+            hyphenate = o.optBoolean("hyph", d.hyphenate),
+            marginV = o.optInt("marginV", d.marginV),
+            customText = o.optLong("cText", d.customText),
+            customBg = o.optLong("cBg", d.customBg),
+            customHighlight = o.optLong("cHl", d.customHighlight),
             librarySort = o.optString("sort", d.librarySort),
             libraryGrid = o.optBoolean("grid", d.libraryGrid),
             dropboxSync = o.optBoolean("dbxSync", d.dropboxSync),

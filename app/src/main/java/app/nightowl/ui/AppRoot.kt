@@ -120,6 +120,7 @@ fun AppRoot() {
                 composable("pdf/{id}") { PdfPagesScreen(nav, it.arguments?.getString("id") ?: "") }
                 composable("voices") { VoicesScreen(nav) }
                 composable("settings") { SettingsScreen(nav) }
+                composable("reading") { ReadingSettingsScreen(nav) }
                 composable("dropbox") { DropboxScreen(nav) }
             }
         }
