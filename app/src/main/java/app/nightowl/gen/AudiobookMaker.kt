@@ -18,6 +18,7 @@ import app.nightowl.core.playback.TextPrep
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
@@ -63,11 +64,45 @@ object AudiobookMaker {
         if (_state.value?.let { it.error == null } == true) return
         val b = Library.get(bookId) ?: return
         _state.value = State(bookId, b.title, 0f, 0, b.chapterTitles.size, System.currentTimeMillis())
-        ContextCompat.startForegroundService(context, Intent(context, AudiobookService::class.java).putExtra("id", bookId))
+        try {
+            ContextCompat.startForegroundService(context, Intent(context, AudiobookService::class.java).putExtra("id", bookId))
+        } catch (e: Exception) {
+            runInApp(context.applicationContext, bookId)
+        }
     }
 
     fun cancel(context: Context) {
-        context.startService(Intent(context, AudiobookService::class.java).setAction(AudiobookService.ACTION_CANCEL))
+        inApp?.let { it.cancel(); inApp = null; _state.value = null
+            app.nightowl.ui.UiEvents.snackbar.tryEmit("Stopped. Chapters already made are kept; start again to continue."); return }
+        runCatching { context.startService(Intent(context, AudiobookService::class.java).setAction(AudiobookService.ACTION_CANCEL)) }
+    }
+
+    private var inApp: kotlinx.coroutines.Job? = null
+
+    /** Used when the phone won't allow background recording: records while Night Reader stays open. */
+    internal fun runInApp(context: Context, bookId: String) {
+        val ui = app.nightowl.ui.UiEvents
+        ui.snackbar.tryEmit("Your phone won't let this run in the background, so keep Night Reader open (screen can dim) while it records.")
+        val pm = context.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
+        val wake = pm.newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "NightReader:makeInApp").apply {
+            setReferenceCounted(false); acquire(6 * 60 * 60_000L)
+        }
+        inApp = ui.background.launch(Dispatchers.Default) {
+            try {
+                run(context, bookId)
+                ui.snackbar.tryEmit("“${_state.value?.title ?: "Your book"}” is ready as an audiobook")
+                _state.value = null
+            } catch (c: kotlinx.coroutines.CancellationException) {
+                _state.value = null
+            } catch (t: Throwable) {
+                val msg = t.message ?: "Something went wrong"
+                _state.value = _state.value?.copy(error = msg)
+                ui.snackbar.tryEmit("Couldn't finish the audiobook: $msg. Start again to continue.")
+            } finally {
+                runCatching { wake.release() }
+                inApp = null
+            }
+        }
     }
 
     fun clearError() { if (_state.value?.error != null) _state.value = null }

@@ -42,16 +42,20 @@ class AudiobookService : Service() {
         val nm = getSystemService(NotificationManager::class.java)
         if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(CHANNEL) == null)
             nm.createNotificationChannel(NotificationChannel(CHANNEL, "Making audiobooks", NotificationManager.IMPORTANCE_LOW))
-        val type = if (Build.VERSION.SDK_INT >= 35) ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROCESSING
-                   else if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC else 0
-        ServiceCompat.startForeground(this, ID, note("Getting the voice ready…", 0f), type)
-
         if (intent?.action == ACTION_CANCEL) {
             job?.cancel()
             AudiobookMaker.state.value?.let { UiEvents.snackbar.tryEmit("Stopped. Chapters already made are kept; start again to continue.") }
             stopNow(); return START_NOT_STICKY
         }
-        val id = intent?.getStringExtra("id") ?: run { stopNow(); return START_NOT_STICKY }
+        val id = intent?.getStringExtra("id")
+        // Ask to keep running with the screen off. Some phones (seen on Android 16) refuse a type; try the others,
+        // and if every one is refused, record inside the open app instead of crashing.
+        if (!goForeground()) {
+            stopNow()
+            if (id != null) AudiobookMaker.runInApp(applicationContext, id)
+            return START_NOT_STICKY
+        }
+        if (id == null) { stopNow(); return START_NOT_STICKY }
         if (job?.isActive == true) return START_NOT_STICKY
 
         wake = (getSystemService(POWER_SERVICE) as PowerManager).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "NightReader:make").apply {
@@ -87,6 +91,28 @@ class AudiobookService : Service() {
             }
         }
         return START_NOT_STICKY
+    }
+
+    private fun goForeground(): Boolean {
+        val note = note("Getting the voice ready…", 0f)
+        val types = buildList {
+            if (Build.VERSION.SDK_INT >= 35) add(ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROCESSING)
+            if (Build.VERSION.SDK_INT >= 29) add(ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+            if (Build.VERSION.SDK_INT < 34) add(0)
+        }
+        for (t in types) {
+            try { ServiceCompat.startForeground(this, ID, note, t); return true }
+            catch (e: Exception) { android.util.Log.w("NightReader", "Foreground type $t refused: ${e.message}") }
+        }
+        return false
+    }
+
+    /** Android 15+: background work of this kind is limited to about 6 hours a day. Stop cleanly; finished chapters are kept. */
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        job?.cancel()
+        AudiobookMaker.internalSet(AudiobookMaker.state.value?.copy(error = "Android pauses long background work after a few hours"))
+        UiEvents.snackbar.tryEmit("Android paused audiobook making for now. Finished chapters are kept; start again to continue.")
+        stopNow()
     }
 
     private fun clearState() { AudiobookMaker.internalSet(null) }
