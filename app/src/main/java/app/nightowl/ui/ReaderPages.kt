@@ -195,6 +195,12 @@ fun PagedChapter(
         val pager = rememberPagerState(initialPage = initial) { total }
         val instant = st.pageAnim == "none"
         suspend fun goTo(p: Int) { if (instant) pager.scrollToPage(p) else pager.animateScrollToPage(p) }
+        // You turned away from the page being read aloud: stop pulling you back until the voice reaches your page
+        // (or you ask to go back), so you can browse, long-press and bookmark while it plays.
+        var browsing by remember(pg) { androidx.compose.runtime.mutableStateOf(false) }
+        var autoTurn by remember(pg) { androidx.compose.runtime.mutableStateOf(false) }
+        val readingPage = cursor?.let { pageOf(it.paragraph, it.start) }
+        LaunchedEffect(follow) { if (!follow) browsing = false }
         val scope = rememberCoroutineScope()
         LaunchedEffect(pg) { onTargetUsed() }
         LaunchedEffect(target, pg) {
@@ -203,6 +209,8 @@ fun PagedChapter(
         }
         LaunchedEffect(pager.settledPage, pg) {
             val p = pager.settledPage
+            if (follow && !autoTurn && readingPage != null) browsing = p != readingPage
+            autoTurn = false
             when {
                 hasPrev && p == 0 -> onPrevChapter()
                 hasNext && p == total - 1 -> onNextChapter()
@@ -213,7 +221,8 @@ fun PagedChapter(
             val c = cursor ?: return@LaunchedEffect
             if (!follow) return@LaunchedEffect
             val want = pageOf(c.paragraph, c.start)
-            if (want != pager.currentPage) goTo(want)
+            if (browsing) { if (want == pager.currentPage) browsing = false; return@LaunchedEffect }
+            if (want != pager.currentPage) { autoTurn = true; goTo(want) }
         }
         LaunchedEffect(turns, pg) {
             turns.collect { d -> goTo((pager.currentPage + d).coerceIn(0, total - 1)) }
@@ -270,6 +279,10 @@ fun PagedChapter(
                 }
             }
         }
+        if (browsing && follow && readingPage != null) androidx.compose.material3.FilledTonalButton(
+            onClick = { browsing = false; scope.launch { autoTurn = true; goTo(readingPage) } },
+            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 36.dp),
+        ) { Text("↩ Back to where it's reading") }
         if (footerOn) Text(
             listOfNotNull(
                 if (st.footPage && pager.currentPage in lead until lead + pg.size) "${pager.currentPage - lead + 1} / ${pg.size}" else null,
