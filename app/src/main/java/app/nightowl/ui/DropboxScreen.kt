@@ -66,7 +66,7 @@ fun DropboxScreen(nav: NavController) {
     val title = here.name
     var entries by remember { mutableStateOf<List<DbxEntry>?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
-    var busy by remember { mutableStateOf(false) }
+    val busy by UiEvents.importing.collectAsStateWithLifecycle()
     var pasteDialog by remember { mutableStateOf(false) }
     var audioChoice by remember { mutableStateOf<DbxEntry?>(null) }
 
@@ -87,13 +87,10 @@ fun DropboxScreen(nav: NavController) {
     }
     BackHandler(enabled = stack.isNotEmpty()) { goUp() }
 
+    // runs in the background: leaving this screen (or the app) doesn't stop the import
     fun import(block: suspend () -> app.nightowl.importer.ImportResult) {
-        scope.launch {
-            busy = true
-            val r = runCatching { block() }.getOrElse { app.nightowl.importer.ImportResult(emptyList(), listOf(it.message ?: "Download failed")) }
-            busy = false
-            UiEvents.report(r)
-        }
+        UiEvents.snackbar.tryEmit("Importing… you can leave this screen; you'll get a message when it's done")
+        UiEvents.runImport(block)
     }
 
     Scaffold(topBar = {

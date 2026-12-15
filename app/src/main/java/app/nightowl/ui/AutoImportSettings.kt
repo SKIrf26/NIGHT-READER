@@ -45,7 +45,7 @@ fun AutoImportSettings(onChooseDropboxFolder: () -> Unit = {}) {
         if (uri != null) {
             AutoImport.keepAccess(uri)
             Prefs.update { it.copy(autoFolders = (it.autoFolders + uri.toString()).distinct(), autoImport = true) }
-            scope.launch { AutoImport.checkNow(manual = true) }
+            UiEvents.background.launch { AutoImport.checkNow(manual = true) }
         }
     }
 
@@ -94,7 +94,7 @@ fun AutoImportSettings(onChooseDropboxFolder: () -> Unit = {}) {
                     Text("Night Reader creates this folder in your Dropbox if it isn't there.", style = MaterialTheme.typography.bodySmall)
                 }
             }
-            OutlinedButton(onClick = { scope.launch { AutoImport.checkNow(manual = true) } },
+            OutlinedButton(onClick = { UiEvents.background.launch { AutoImport.checkNow(manual = true) } },
                 modifier = Modifier.padding(top = 8.dp)) { Text("Check for new books now") }
         }
     }

@@ -69,7 +69,7 @@ fun KoSyncSettings() {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 fun go(create: Boolean) {
                     busy = true; error = null
-                    scope.launch {
+                    UiEvents.background.launch {
                         runCatching { KoSync.signIn(server, user, pass, create) }
                             .onSuccess { pass = ""; UiEvents.snackbar.tryEmit("KOReader sync is on"); KoSync.pushSoon(); KoSync.pullRecentSoon() }
                             .onFailure { error = it.message ?: "Couldn't reach the server" }
@@ -105,7 +105,7 @@ fun SpeechModelSettings() {
         if (dl == null) {
             if (ready) TextButton(onClick = { Speech.deleteModel(ctx); tick++ }) { Text("Remove") }
             else TextButton(onClick = {
-                scope.launch {
+                UiEvents.background.launch {
                     runCatching { Speech.downloadModel(ctx) }.onFailure { UiEvents.snackbar.tryEmit("Download failed: ${it.message}") }
                     tick++
                 }

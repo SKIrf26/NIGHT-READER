@@ -37,6 +37,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import app.nightowl.CrashLog
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -77,6 +78,20 @@ object UiEvents {
     val openNowPlaying = MutableSharedFlow<Unit>(extraBufferCapacity = 4)
     val openRoute = MutableSharedFlow<String>(extraBufferCapacity = 4)
     val importing = MutableStateFlow(false)
+
+    /** Work that must finish even if you leave the screen that started it (imports, saving files, signing in). */
+    val background = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main.immediate)
+
+    /** Runs an import in the background and reports what was added and what failed. */
+    fun runImport(block: suspend () -> ImportResult) {
+        background.launch {
+            importing.value = true
+            val r = try { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { block() } }
+                    catch (e: Throwable) { ImportResult(emptyList(), listOf(e.message ?: "Import failed")) }
+            importing.value = false
+            report(r)
+        }
+    }
     val snackbar = MutableSharedFlow<String>(extraBufferCapacity = 8)
 
     /** Files that couldn't be added, shown as a full list. */

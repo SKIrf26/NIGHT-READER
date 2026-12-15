@@ -104,14 +104,7 @@ fun LibraryScreen(nav: NavController) {
 
     LaunchedEffect(transfer) { transfer?.let { UiEvents.snackbar.tryEmit(it) } }
 
-    fun runImport(block: suspend () -> app.nightowl.importer.ImportResult) {
-        scope.launch {
-            UiEvents.importing.value = true
-            val r = withContext(Dispatchers.IO) { block() }
-            UiEvents.importing.value = false
-            UiEvents.report(r)
-        }
-    }
+    fun runImport(block: suspend () -> app.nightowl.importer.ImportResult) = UiEvents.runImport(block)
 
     val pickFiles = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris: List<Uri> ->
         if (uris.isNotEmpty()) runImport { Importer.importUris(ctx, uris) }

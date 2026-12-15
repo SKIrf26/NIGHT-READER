@@ -53,7 +53,7 @@ fun MakeAudiobookDialog(book: Book, onDismiss: () -> Unit) {
     val s by Prefs.settings.collectAsStateWithLifecycle()
     val currentVoice = book.voice ?: "${s.ttsEngine}|${s.ttsVoice}"
     val exporter = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri: Uri? ->
-        if (uri != null) scope.launch {
+        if (uri != null) UiEvents.background.launch {
             runCatching { AudiobookMaker.export(ctx, Library.get(book.id) ?: book, uri) }
                 .onSuccess { UiEvents.snackbar.tryEmit("Saved $it audio files") }
                 .onFailure { UiEvents.snackbar.tryEmit("Couldn't save: ${it.message}") }
