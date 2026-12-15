@@ -29,7 +29,8 @@ import kotlinx.coroutines.launch
 import java.io.File
 
 fun makeAudiobookLabel(b: Book, running: AudiobookMaker.State?): String = when {
-    running != null && running.bookId == b.id && running.error == null -> "Making audiobook… ${(running.fraction * 100).toInt()}%"
+    running != null && running.bookId == b.id && running.alignWith == null && running.error == null ->
+        "Making audiobook… ${(running.fraction * 100).toInt()}%"
     AudiobookMaker.isGenerated(b) -> "Recorded audiobook…"
     else -> "Make audiobook…"
 }
@@ -60,8 +61,8 @@ fun MakeAudiobookDialog(book: Book, onDismiss: () -> Unit) {
         }
         onDismiss()
     }
-    val mine = st?.takeIf { it.bookId == book.id }
-    val busyOther = st?.takeIf { it.bookId != book.id && it.error == null }
+    val mine = st?.takeIf { it.bookId == book.id && it.alignWith == null }
+    val busyOther = st?.takeIf { (it.bookId != book.id || it.alignWith != null) && it.error == null }
 
     when {
         mine != null && mine.error == null -> AlertDialog(

@@ -148,6 +148,8 @@ fun ReaderScreen(nav: NavController, id: String) {
     var makeDialog by remember { mutableStateOf(false) }
     val genState by AudiobookMaker.state.collectAsStateWithLifecycle()
     if (makeDialog) MakeAudiobookDialog(book) { makeDialog = false }
+    var readAlongDialog by remember { mutableStateOf(false) }
+    if (readAlongDialog) ReadAlongDialog(book) { readAlongDialog = false }
     if (pairDialog != 0) PairDialog(nav, book, forcePick = pairDialog == 2) { pairDialog = 0 }
     var paraMenu by remember { mutableStateOf(-1) }
     var chrome by remember { mutableStateOf(true) }
@@ -337,6 +339,10 @@ fun ReaderScreen(nav: NavController, id: String) {
                                 text = { Text(makeAudiobookLabel(book, genState)) },
                                 leadingIcon = { Icon(Icons.Default.GraphicEq, null) },
                                 onClick = { more = false; makeDialog = true })
+                            readAlongLabel(book, genState)?.let { label ->
+                                DropdownMenuItem(text = { Text(label) }, leadingIcon = { Icon(Icons.Default.RecordVoiceOver, null) },
+                                    onClick = { more = false; readAlongDialog = true })
+                            }
                             DropdownMenuItem(text = { Text(pairLabel(book)) }, leadingIcon = { Icon(Icons.Default.Headphones, null) },
                                 onClick = { more = false; pairDialog = 1 })
                             if (book.companionId != null) DropdownMenuItem(text = { Text("Change audiobook pairing…") },

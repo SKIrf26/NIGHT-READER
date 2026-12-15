@@ -103,7 +103,8 @@ fun PairDialog(nav: NavController, book: Book, forcePick: Boolean = false, onDis
                             items(cands, key = { it.first.id }) { (b, score) ->
                                 Row(Modifier.fillMaxWidth().clickable {
                                     PairSync.link(book.id, b.id)
-                                    UiEvents.snackbar.tryEmit("Paired with “${b.title}”")
+                                    UiEvents.snackbar.tryEmit(if (book.kind == BookKind.EBOOK)
+                                        "Paired. For read-along, tap ⋮ → Read along with the audiobook" else "Paired with “${b.title}”")
                                     picking = false
                                     if (forcePick) onDismiss()
                                 }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {

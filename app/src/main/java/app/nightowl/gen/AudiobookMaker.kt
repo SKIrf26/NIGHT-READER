@@ -38,7 +38,10 @@ import kotlin.coroutines.coroutineContext
  */
 object AudiobookMaker {
     data class State(val bookId: String, val title: String, val fraction: Float, val chapter: Int, val chapters: Int,
-                     val startedAt: Long, val doneChars: Long = 0, val error: String? = null) {
+                     val startedAt: Long, val doneChars: Long = 0, val error: String? = null,
+                     /** null = making an audiobook; else the paired audiobook being synced for read-along */
+                     val alignWith: String? = null) {
+        val what get() = if (alignWith != null) "Setting up read-along" else "Making audiobook"
         /** Rough time left, once there's enough to go on. */
         val etaMs: Long? get() {
             val el = System.currentTimeMillis() - startedAt
@@ -60,10 +63,10 @@ object AudiobookMaker {
     fun estimateMs(b: Book) = (b.totalChars / CHARS_PER_SEC * 1000).toLong()
     fun estimateBytes(b: Book) = estimateMs(b) / 1000 * 6_000 // 48 kbit/s
 
-    fun start(context: Context, bookId: String) {
+    fun start(context: Context, bookId: String, alignWith: String? = null) {
         if (_state.value?.let { it.error == null } == true) return
         val b = Library.get(bookId) ?: return
-        _state.value = State(bookId, b.title, 0f, 0, b.chapterTitles.size, System.currentTimeMillis())
+        _state.value = State(bookId, b.title, 0f, 0, b.chapterTitles.size, System.currentTimeMillis(), alignWith = alignWith)
         try {
             ContextCompat.startForegroundService(context, Intent(context, AudiobookService::class.java).putExtra("id", bookId))
         } catch (e: Exception) {
@@ -90,7 +93,8 @@ object AudiobookMaker {
         inApp = ui.background.launch(Dispatchers.Default) {
             try {
                 run(context, bookId)
-                ui.snackbar.tryEmit("“${_state.value?.title ?: "Your book"}” is ready as an audiobook")
+                ui.snackbar.tryEmit(if (_state.value?.alignWith != null) "Read-along is ready: press play in “${_state.value?.title}”"
+                    else "“${_state.value?.title ?: "Your book"}” is ready as an audiobook")
                 _state.value = null
             } catch (c: kotlinx.coroutines.CancellationException) {
                 _state.value = null
@@ -122,6 +126,15 @@ object AudiobookMaker {
     // ------------------------------------------------------------------ the work (runs in AudiobookService)
 
     internal suspend fun run(context: Context, bookId: String) {
+        _state.value?.alignWith?.let { audioId ->
+            val e = Library.get(bookId) ?: throw IOException("Book not found")
+            val a = Library.get(audioId) ?: throw IOException("The paired audiobook isn't in the library any more")
+            app.nightowl.pair.ReadAlong.align(context, e, a) { f -> _state.value = _state.value?.copy(fraction = f) }
+            kotlinx.coroutines.withContext(Dispatchers.Main) {
+                if (PlaybackHub.currentBookId == bookId && !PlaybackHub.now.value.isPlaying) PlaybackHub.setNarrator(true)
+            }
+            return
+        }
         val b = Library.get(bookId) ?: throw IOException("Book not found")
         val content = Library.loadContent(b.id) ?: throw IOException("This book's text could not be loaded")
         val dir = File(Library.bookDir(b.id), GEN).apply { mkdirs() }

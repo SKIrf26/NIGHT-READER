@@ -81,7 +81,7 @@ object PairSync {
 
     // ------------------------------------------------------------------ audio timeline
 
-    private fun durations(context: Context, audio: Book): LongArray = LongArray(audio.tracks.size) { i ->
+    internal fun durations(context: Context, audio: Book): LongArray = LongArray(audio.tracks.size) { i ->
         val t = audio.tracks[i]
         if (t.durationMs > 0) t.durationMs else runCatching {
             val m = MediaMetadataRetriever()
@@ -92,9 +92,9 @@ object PairSync {
         }.getOrDefault(0L)
     }
 
-    private fun global(d: LongArray, track: Int, ms: Long) = (0 until track.coerceIn(0, d.size)).sumOf { d[it] } + ms
+    internal fun global(d: LongArray, track: Int, ms: Long) = (0 until track.coerceIn(0, d.size)).sumOf { d[it] } + ms
 
-    private fun local(d: LongArray, g: Long): Pair<Int, Long> {
+    internal fun local(d: LongArray, g: Long): Pair<Int, Long> {
         var rest = g.coerceAtLeast(0)
         for (i in d.indices) { if (rest < d[i] || i == d.size - 1) return i to rest.coerceAtMost((d[i] - 500).coerceAtLeast(0)); rest -= d[i] }
         return 0 to 0L
@@ -104,7 +104,7 @@ object PairSync {
 
     private var cached: Pair<String, TextIndex>? = null
 
-    private fun index(ebook: Book): TextIndex? {
+    internal fun index(ebook: Book): TextIndex? {
         cached?.let { if (it.first == ebook.id) return it.second }
         val c = Library.loadContent(ebook.id) ?: return null
         return TextIndex(c).also { cached = ebook.id to it }

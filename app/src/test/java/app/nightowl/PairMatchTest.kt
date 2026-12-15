@@ -60,4 +60,19 @@ class PairMatchTest {
         assertTrue(PairSync.similarity("The Hobbit J.R.R. Tolkien", "The Hobbit (Unabridged) Tolkien") > 0.5)
         assertTrue(PairSync.similarity("The Hobbit", "Dune") < 0.1)
     }
+
+    @Test fun readAlongWindowGivesManyAnchors() {
+        val idx = TextIndex(book())
+        val start = 3_000
+        val heard = (0 until 35).map { j -> Heard(if (j == 10) "um" else idx.words[start + j], 120_000L + j * 380) }
+        val got = app.nightowl.pair.ReadAlong.alignWindow(idx, heard, 2_900)
+        assertTrue("anchors ${got.size}", got.size >= 25)
+        assertTrue(got.all { kotlin.math.abs(it.word - (start + ((it.ms - 120_000L) / 380).toInt())) <= 1 })
+    }
+
+    @Test fun strayAnchorsDropped() {
+        val a = listOf(Anchor(10, 1000), Anchor(5000, 1500), Anchor(20, 2000), Anchor(30, 3000), Anchor(40, 4000))
+        val m = app.nightowl.pair.ReadAlong.monotonic(a)
+        assertEquals(listOf(10, 20, 30, 40), m.map { it.word })
+    }
 }

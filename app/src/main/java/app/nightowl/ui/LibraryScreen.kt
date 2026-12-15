@@ -261,7 +261,12 @@ fun LibraryScreen(nav: NavController) {
             text = { Text("This removes it from your library along with its progress and bookmarks. Your original file is not deleted.") },
             confirmButton = { TextButton(onClick = {
                 if (PlaybackHub.currentBookId == b.id) PlaybackHub.pause()
-                if (b.cloudKey != null) app.nightowl.dropbox.DropboxSync.cleanup(b)
+                // a read-along ebook borrows its audiobook's files: never delete those with the ebook
+                if (b.cloudKey != null && !app.nightowl.pair.ReadAlong.markerFile(b).exists()) app.nightowl.dropbox.DropboxSync.cleanup(b)
+                // ebooks reading along with this audiobook go back to a voice
+                Library.books.value.filter { it.companionId == b.id && app.nightowl.pair.ReadAlong.audioOf(it) == b.id }
+                    .forEach { app.nightowl.pair.ReadAlong.remove(it) }
+                if (b.companionId != null) app.nightowl.pair.PairSync.unlink(b.id)
                 Library.remove(b.id); confirmDelete = null
             }) { Text("Remove") } },
             dismissButton = { TextButton(onClick = { confirmDelete = null }) { Text("Cancel") } },

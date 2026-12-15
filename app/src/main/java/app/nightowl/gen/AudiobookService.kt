@@ -65,18 +65,21 @@ class AudiobookService : Service() {
             AudiobookMaker.state.collectLatest { st ->
                 if (st != null && st.error == null) {
                     val eta = st.etaMs?.let { " · about ${fmt(it)} left" } ?: ""
-                    nm.notify(ID, note("${st.title}: chapter ${st.chapter + 1} of ${st.chapters}$eta", st.fraction))
+                    nm.notify(ID, note(if (st.alignWith != null) "${st.title}: listening to the audiobook$eta"
+                        else "${st.title}: chapter ${st.chapter + 1} of ${st.chapters}$eta", st.fraction, st.what))
                 }
             }
         }
         job = scope.launch {
             try {
+                val align = AudiobookMaker.state.value?.alignWith != null
                 AudiobookMaker.run(applicationContext, id)
                 val t = AudiobookMaker.state.value?.title ?: "Your book"
-                UiEvents.snackbar.tryEmit("“$t” is ready as an audiobook")
+                UiEvents.snackbar.tryEmit(if (align) "Read-along is ready: press play in “$t”" else "“$t” is ready as an audiobook")
                 nm.notify(ID + 1, NotificationCompat.Builder(this@AudiobookService, CHANNEL)
-                    .setSmallIcon(R.drawable.ic_notification).setContentTitle("Audiobook ready")
-                    .setContentText("“$t” can now be played with its recorded voice").setAutoCancel(true)
+                    .setSmallIcon(R.drawable.ic_notification).setContentTitle(if (align) "Read-along ready" else "Audiobook ready")
+                    .setContentText(if (align) "“$t” now plays the audiobook with the text highlighted"
+                                    else "“$t” can now be played with its recorded voice").setAutoCancel(true)
                     .setContentIntent(openApp()).build())
                 clearState()
             } catch (c: CancellationException) {
@@ -84,7 +87,7 @@ class AudiobookService : Service() {
             } catch (t: Throwable) {
                 val msg = t.message ?: "Something went wrong"
                 setError(msg)
-                UiEvents.snackbar.tryEmit("Couldn't finish the audiobook: $msg. Start again to continue.")
+                UiEvents.snackbar.tryEmit("Couldn't finish: $msg. Start again to continue.")
             } finally {
                 progress.cancel()
                 stopNow()
@@ -129,12 +132,12 @@ class AudiobookService : Service() {
     private fun openApp() = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java)
         .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE)
 
-    private fun note(text: String, fraction: Float): Notification {
+    private fun note(text: String, fraction: Float, what: String = "Making audiobook"): Notification {
         val cancel = PendingIntent.getService(this, 1, Intent(this, AudiobookService::class.java).setAction(ACTION_CANCEL),
             PendingIntent.FLAG_IMMUTABLE)
         return NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle("Making audiobook · ${(fraction * 100).toInt()}%")
+            .setContentTitle("$what · ${(fraction * 100).toInt()}%")
             .setContentText(text)
             .setProgress(1000, (fraction * 1000).toInt(), fraction <= 0f)
             .setOngoing(true).setOnlyAlertOnce(true)
