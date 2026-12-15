@@ -141,16 +141,17 @@ object DropboxSync {
     }
 
     /** Downloads every audio file in a folder and makes one audiobook, played in name order. */
-    suspend fun importAudioFolder(folder: DbxEntry, files: List<DbxEntry>): ImportResult = withContext(Dispatchers.IO) {
+    suspend fun importAudioFolder(folder: DbxEntry, files: List<DbxEntry>, ordered: Boolean = false): ImportResult = withContext(Dispatchers.IO) {
         val audio = files.filter { !it.folder && it.name.substringAfterLast('.', "").lowercase() in Formats.audio }
-            .sortedWith { a, b -> TextUtil.naturalCompare(a.name, b.name) }
+            .let { l -> if (ordered) l else l.sortedWith { a, b -> TextUtil.naturalCompare(a.name, b.name) } }
         if (audio.isEmpty()) return@withContext ImportResult(emptyList(), listOf("No audio files in ${folder.name}"))
         val dir = File(app.filesDir, "dropbox/${safe(folder.id)}")
         val total = audio.sumOf { it.size }
         var before = 0L
         try {
             val local = audio.mapIndexed { i, f ->
-                val dest = File(dir, f.name)
+                // numbered so files with the same name on different discs don't clash, and keep their order
+                val dest = File(dir, if (ordered) "%04d_%s".format(i, f.name) else f.name)
                 if (!(dest.exists() && dest.length() == f.size)) {
                     DropboxClient.download(f.id, dest) { done ->
                         _status.value = "Downloading ${folder.name}: file ${i + 1} of ${audio.size} · ${mb(before + done)} of ${mb(total)}"
@@ -173,12 +174,63 @@ object DropboxSync {
     }
 
     /**
+     * Adds everything under [folder], subfolders included: each ebook, comic or zip on its own, and each
+     * folder of audio as one audiobook. Folders split into "CD 1 / CD 2", "Disc", "Part" become one book.
+     */
+    suspend fun importFolderTree(folder: DbxEntry, stream: Boolean): ImportResult = withContext(Dispatchers.IO) {
+        _status.value = "Looking through ${folder.name}…"
+        val all = try { DropboxClient.listRecursive(folder.path) } catch (e: Exception) {
+            _status.value = null; return@withContext ImportResult(emptyList(), listOf("${folder.name}: ${e.message ?: "couldn't be listed"}"))
+        }
+        val files = all.filter { !it.folder }
+        fun parent(e: DbxEntry) = e.path.substringBeforeLast('/', "")
+        fun ext(e: DbxEntry) = e.name.lowercase().let { n -> if (n.endsWith(".fb2.zip")) "fb2.zip" else n.substringAfterLast('.', "") }
+        val added = ArrayList<Book>(); val errors = ArrayList<String>()
+        val audioByDir = files.filter { ext(it) in Formats.audio }.groupBy { parent(it) }
+        // merge multi-disc folders into their parent
+        val groups = LinkedHashMap<String, MutableList<DbxEntry>>()
+        val discRe = Regex("(?i)^(cd|disc|disk|part|pt|vol|volume|book|teil|tome)?[\\s._-]*\\d+.*$")
+        audioByDir.keys.sortedWith { a, b -> TextUtil.naturalCompare(a, b) }.forEach { dir ->
+            val name = dir.substringAfterLast('/')
+            val up = dir.substringBeforeLast('/', "")
+            val siblingsAreDiscs = up.isNotEmpty() && up.length >= folder.path.length && discRe.matches(name) &&
+                audioByDir.keys.count { it.substringBeforeLast('/', "") == up } >= 2 && audioByDir[up] == null
+            val key = if (siblingsAreDiscs) up else dir
+            groups.getOrPut(key) { ArrayList() }.addAll(audioByDir[dir]!!.sortedWith { a, b -> TextUtil.naturalCompare(a.name, b.name) })
+        }
+        val singles = files.filter { ext(it).let { e -> e in Formats.ebook || e in Formats.comic || e == "zip" || e == "fb2.zip" } }
+        val total = groups.size + singles.size
+        var n = 0
+        for ((dir, audio) in groups) {
+            n++
+            val title = dir.substringAfterLast('/').ifBlank { folder.name }
+            val f = DbxEntry(title, dir, all.firstOrNull { it.folder && it.path.equals(dir, true) }?.id ?: folder.id, true, 0)
+            _status.value = "Adding $n of $total: $title"
+            val inDir = files.filter { parent(it).startsWith(dir, ignoreCase = true) }
+            val r = runCatching {
+                if (stream) streamAudio(title, "dropbox:${f.id}", audio, inDir, ordered = true)
+                else importAudioFolder(f, audio + inDir.filter { ext(it) in Formats.image }, ordered = true)
+            }.getOrElse { ImportResult(emptyList(), listOf("$title: ${it.message ?: "failed"}")) }
+            added += r.added; errors += r.errors
+        }
+        for (e in singles) {
+            n++
+            _status.value = "Adding $n of $total: ${e.name}"
+            val r = runCatching { importFile(e) }.getOrElse { ImportResult(emptyList(), listOf("${e.name}: ${it.message ?: "failed"}")) }
+            added += r.added; errors += r.errors.map { if (it.startsWith(e.name)) it else "${e.name}: $it" }
+        }
+        _status.value = null
+        if (total == 0) errors.add("No books, comics or audio files in ${folder.name}")
+        ImportResult(added, errors)
+    }
+
+    /**
      * Adds audio files as one audiobook that plays straight from Dropbox (nothing is
      * downloaded up front; recently played audio is cached for smooth rewinding).
      */
-    suspend fun streamAudio(title: String, key: String, files: List<DbxEntry>, all: List<DbxEntry>): ImportResult = withContext(Dispatchers.IO) {
+    suspend fun streamAudio(title: String, key: String, files: List<DbxEntry>, all: List<DbxEntry>, ordered: Boolean = false): ImportResult = withContext(Dispatchers.IO) {
         val audio = files.filter { !it.folder && it.name.substringAfterLast('.', "").lowercase() in Formats.audio }
-            .sortedWith { a, b -> TextUtil.naturalCompare(a.name, b.name) }
+            .let { l -> if (ordered) l else l.sortedWith { a, b -> TextUtil.naturalCompare(a.name, b.name) } }
         if (audio.isEmpty()) return@withContext ImportResult(emptyList(), listOf("No audio files found"))
         try {
             var album: String? = null

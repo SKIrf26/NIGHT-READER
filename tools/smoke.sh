@@ -111,6 +111,16 @@ if [ -f $S/long.epub ]; then
   for i in $(seq 1 40); do adb shell input tap $((W*9/10)) $((HH/2)); sleep 0.25; done; shot s7-end 1
   echo "app alive after stress: $(adb shell pidof $PKG)"
 fi
+# --- make an audiobook from the short sample ebook ---
+relaunch; tap_desc "Search" && sleep 1 && adb shell input text "EPUB" && sleep 2 && adb shell input keyevent KEYCODE_BACK && sleep 1
+tap_desc "The Quiet Night (EPUB)" partial && sleep 4 && {
+  adb shell input tap $((W/2)) $((HH/2)); sleep 1
+  tap_desc "More" && sleep 1 && tap_desc "Make audiobook…" && shot m1-make-dialog 2 && tap_desc "Start" && sleep 3 && shot m2-making 2
+  sleep 50; shot m3-after 1
+  echo "app alive after making audiobook: $(adb shell pidof $PKG)"
+  adb shell cmd notification list > $O/notifications-make.txt 2>&1 || true
+  ls_out=$(adb shell "run-as $PKG sh -c 'ls -R files/books 2>/dev/null | grep -E \"m4a|gen.json\" | head'"); echo "generated files: $ls_out"
+}
 adb shell cmd notification list > $O/notifications.txt 2>&1 || true
 adb shell dumpsys media_session > $O/media_session.txt 2>&1 || true
 adb logcat -d > $O/logcat.txt

@@ -56,6 +56,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.foundation.layout.heightIn
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -78,13 +79,12 @@ object UiEvents {
     val importing = MutableStateFlow(false)
     val snackbar = MutableSharedFlow<String>(extraBufferCapacity = 8)
 
+    /** Files that couldn't be added, shown as a full list. */
+    val importProblems = kotlinx.coroutines.flow.MutableStateFlow<ImportResult?>(null)
+
     fun report(r: ImportResult) {
-        val msg = buildString {
-            if (r.added.isNotEmpty()) append("Added ${r.added.size} book${if (r.added.size == 1) "" else "s"}. ")
-            if (r.errors.isNotEmpty()) append(r.errors.take(3).joinToString("\n"))
-            if (r.added.isEmpty() && r.errors.isEmpty()) append("Nothing to import")
-        }
-        snackbar.tryEmit(msg.trim())
+        if (r.errors.isNotEmpty()) { importProblems.value = r; return }
+        snackbar.tryEmit(if (r.added.isNotEmpty()) "Added ${r.added.size} book${if (r.added.size == 1) "" else "s"}" else "Nothing to import")
     }
 }
 
@@ -128,6 +128,7 @@ fun AppRoot() {
         CaptionOverlay()
         androidx.compose.material3.SnackbarHost(snack, Modifier.align(Alignment.BottomCenter).padding(bottom = 96.dp))
         CrashReportDialog()
+        ImportProblemsDialog()
         }
     }
 }
@@ -307,6 +308,34 @@ private fun CrashReportDialog() {
                 cm?.setPrimaryClip(android.content.ClipData.newPlainText("Night Reader crash report", r))
                 UiEvents.snackbar.tryEmit("Crash report copied")
                 CrashLog.clear(); report = null
+            }) { Text("Copy") }
+        },
+    )
+}
+
+
+@Composable
+private fun ImportProblemsDialog() {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val r by UiEvents.importProblems.collectAsStateWithLifecycle()
+    val res = r ?: return
+    val text = res.errors.joinToString("\n")
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = { UiEvents.importProblems.value = null },
+        title = { Text(if (res.added.isEmpty()) "Couldn't add these" else "Added ${res.added.size}, but ${res.errors.size} couldn't be added") },
+        text = {
+            androidx.compose.foundation.lazy.LazyColumn(Modifier.heightIn(max = 360.dp)) {
+                items(res.errors.size) { i -> Text("• " + res.errors[i], Modifier.padding(vertical = 4.dp),
+                    style = androidx.compose.material3.MaterialTheme.typography.bodySmall) }
+            }
+        },
+        confirmButton = { androidx.compose.material3.TextButton(onClick = { UiEvents.importProblems.value = null }) { Text("OK") } },
+        dismissButton = {
+            androidx.compose.material3.TextButton(onClick = {
+                ctx.getSystemService(android.content.ClipboardManager::class.java)
+                    ?.setPrimaryClip(android.content.ClipData.newPlainText("Import problems", text))
+                UiEvents.importProblems.value = null
+                UiEvents.snackbar.tryEmit("Copied")
             }) { Text("Copy") }
         },
     )

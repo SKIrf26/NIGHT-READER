@@ -156,6 +156,22 @@ fun DropboxScreen(nav: NavController) {
                                 }
                             }
                         }
+                        if (list.isNotEmpty() && (list.any { it.folder } || list.count { !it.folder } > 1)) item {
+                            Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) {
+                                Column(Modifier.padding(16.dp)) {
+                                    Text("Add everything in ${if (here.path.isBlank()) "your Dropbox" else "this folder"}", style = MaterialTheme.typography.titleSmall)
+                                    Text("Every ebook and comic, subfolders included. Each folder of audio becomes one audiobook " +
+                                        "(CD 1 / CD 2 / Part folders are joined into one).", style = MaterialTheme.typography.bodySmall)
+                                    Spacer(Modifier.height(8.dp))
+                                    androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Button(enabled = !busy, onClick = { val f = here; import { DropboxSync.importFolderTree(f, stream = true) } }) {
+                                            Text("Add all, stream audio") }
+                                        OutlinedButton(enabled = !busy, onClick = { val f = here; import { DropboxSync.importFolderTree(f, stream = false) } }) {
+                                            Text("Download all") }
+                                    }
+                                }
+                            }
+                        }
                         if (list.isEmpty()) item { Message("Nothing here", "No books, comics or audio files in this folder.") }
                         items(list, key = { it.id }) { e ->
                             val ext = e.name.substringAfterLast('.', "").lowercase()

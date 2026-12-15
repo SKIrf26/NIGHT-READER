@@ -278,24 +278,34 @@ object Importer {
         val root = DocumentFile.fromTreeUri(context, tree) ?: return ImportResult(emptyList(), listOf("Folder can't be read"))
         val added = ArrayList<Book>()
         val errors = ArrayList<String>()
+        val discRe = Regex("(?i)^(cd|disc|disk|part|pt|vol|volume|book|teil|tome)?[\\s._-]*\\d+.*$")
+        fun audioIn(d: DocumentFile) = d.listFiles().filter { it.isFile && ext(it.name ?: "") in Formats.audio }
+            .sortedWith { a, b -> TextUtil.naturalCompare(a.name ?: "", b.name ?: "") }
+        fun coverIn(kids: List<DocumentFile>) = kids.firstOrNull { it.isFile && ext(it.name ?: "") in Formats.image &&
+            (it.name ?: "").lowercase().let { n -> n.startsWith("cover") || n.startsWith("folder") || n.startsWith("front") } }
+            ?: kids.firstOrNull { it.isFile && ext(it.name ?: "") in Formats.image }
         fun walk(dir: DocumentFile, depth: Int) {
-            val kids = dir.listFiles()
-            val audio = kids.filter { it.isFile && ext(it.name ?: "") in Formats.audio }
+            val kids = dir.listFiles().toList()
+            val subdirs = kids.filter { it.isDirectory }.sortedWith { a, b -> TextUtil.naturalCompare(a.name ?: "", b.name ?: "") }
+            var audio = kids.filter { it.isFile && ext(it.name ?: "") in Formats.audio }
                 .sortedWith { a, b -> TextUtil.naturalCompare(a.name ?: "", b.name ?: "") }
+            // "CD 1", "CD 2"… (or Disc / Part) folders with only audio: one audiobook, discs in order
+            val discs = if (audio.isEmpty() && subdirs.size >= 2 && subdirs.all { discRe.matches(it.name ?: "") })
+                subdirs.map { it to audioIn(it) }.takeIf { l -> l.all { it.second.isNotEmpty() } } else null
+            if (discs != null) audio = discs.flatMap { it.second }
             if (audio.isNotEmpty()) {
-                val cover = kids.firstOrNull { it.isFile && ext(it.name ?: "") in Formats.image &&
-                    (it.name ?: "").lowercase().let { n -> n.startsWith("cover") || n.startsWith("folder") || n.startsWith("front") } }
-                    ?: kids.firstOrNull { it.isFile && ext(it.name ?: "") in Formats.image }
+                val cover = coverIn(kids) ?: discs?.firstNotNullOfOrNull { coverIn(it.first.listFiles().toList()) }
                 runCatching {
                     added.add(audioBook(context, audio.map { it.uri to (it.name ?: "track") }, dir.name, folderCover = cover?.uri))
                 }.onFailure { errors.add("${dir.name}: ${it.message}") }
             }
-            kids.filter { it.isFile && ext(it.name ?: "").let { e -> e in Formats.ebook || e in Formats.comic || e == "fb2.zip" } }
+            kids.filter { it.isFile && (it.name ?: "").lowercase().let { n -> ext(n) in Formats.ebook || ext(n) in Formats.comic ||
+                n.endsWith(".zip") } }
                 .forEach { f ->
                     try { importOne(context, f.uri, f.name ?: "book")?.let { added.add(it) } }
                     catch (e: Throwable) { errors.add("${f.name}: ${e.message ?: "couldn't be opened"}") }
                 }
-            if (depth < 4) kids.filter { it.isDirectory }.forEach { walk(it, depth + 1) }
+            if (depth < 6) subdirs.filter { d -> discs?.none { it.first == d } ?: true }.forEach { walk(it, depth + 1) }
         }
         walk(root, 0)
         return ImportResult(added, errors)
