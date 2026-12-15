@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Night Reader – install</title>
+<meta name="description" content="Audiobooks and ebooks read aloud, made for falling asleep. Install Night Reader on your Android phone.">
+<link rel="icon" href="icon.png">
+<style>
+  :root { --bg:#12141c; --card:#1c2033; --text:#e8e9f3; --dim:#a3a8c3; --gold:#f5d98b; --blue:#8c9eff; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:radial-gradient(1200px 600px at 70% -10%,#2a3160 0,transparent 60%),var(--bg); color:var(--text); line-height:1.55; }
+  main { max-width:760px; margin:0 auto; padding:40px 20px 60px; }
+  header { display:flex; gap:18px; align-items:center; }
+  header img { width:84px; height:84px; border-radius:20px; box-shadow:0 8px 30px #0008; }
+  h1 { font-family:Georgia,"Times New Roman",serif; color:var(--gold); font-size:2.3rem; margin:0; }
+  .tag { color:var(--dim); margin:2px 0 0; }
+  .card { background:var(--card); border-radius:18px; padding:22px; margin-top:22px; box-shadow:0 4px 20px #0005; }
+  .btn { display:block; text-align:center; text-decoration:none; font-weight:600; font-size:1.1rem; padding:16px; border-radius:14px; background:var(--gold); color:#1b1d2a; margin-top:12px; }
+  .btn.alt { background:transparent; color:var(--blue); border:2px solid #3a4275; font-size:1rem; padding:12px; }
+  .meta { color:var(--dim); font-size:.9rem; text-align:center; margin-top:8px; }
+  ol { padding-left:1.3em; margin:.4em 0 0; } li { margin:.45em 0; }
+  h2 { font-size:1.2rem; margin:0 0 6px; color:var(--blue); }
+  .shots { display:flex; gap:12px; overflow-x:auto; padding:4px 0; }
+  .shots img { height:340px; border-radius:14px; flex:none; }
+  ul.features { columns:2; column-gap:28px; padding-left:1.1em; margin:.3em 0 0; } ul.features li { break-inside:avoid; }
+  .note { background:#2a2440; border-left:4px solid var(--gold); padding:12px 14px; border-radius:8px; font-size:.95rem; }
+  #qr { background:#fff; padding:10px; border-radius:12px; width:max-content; margin:10px auto 0; }
+  .desk-only { display:none; } @media (min-width:800px) and (hover:hover) { .desk-only { display:block; } }
+  footer { color:var(--dim); font-size:.85rem; text-align:center; margin-top:30px; }
+  a { color:var(--blue); }
+  @media (max-width:560px) { ul.features { columns:1; } h1 { font-size:1.9rem; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <img src="icon.png" alt="">
+    <div>
+      <h1>Night Reader</h1>
+      <p class="tag">Listen to any book. Drift off to sleep.</p>
+    </div>
+  </header>
+
+  <div class="card">
+    <h2>Get it on your phone</h2>
+    <a class="btn" id="dl-phone" href="NightReader-phone.apk" download>Download for Android</a>
+    <p class="meta"><span id="ver">Latest version</span> · Android 8 or newer</p>
+    <a class="btn alt" href="https://play.google.com/store/apps/details?id=com.skirf26.nightreader">Already a tester? Get it on Google Play</a>
+    <div class="desk-only">
+      <p class="meta">On a computer? Scan this with your phone's camera to open this page there.</p>
+      <div id="qr"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>How to install</h2>
+    <ol>
+      <li>Tap <b>Download for Android</b> on your phone. If Chrome asks whether to keep the file, tap <b>Download anyway</b>.</li>
+      <li>Open the download (tap the notification, or find <b>NightReader-phone.apk</b> in your Files app).</li>
+      <li>If Android says it isn't allowed to install unknown apps, tap <b>Settings</b>, turn on <b>Allow from this source</b>, then go back.</li>
+      <li>Tap <b>Install</b>. If Play Protect asks about an unrecognized app, tap <b>More details → Install anyway</b>. It's made by a friend, not a company.</li>
+      <li>Open Night Reader, tap <b>Add</b>, and pick some books, MP3s or a whole folder.</li>
+    </ol>
+    <p class="note"><b>Got it from Google Play before?</b> Pick one way and stick with it. The Play version and this download can't update each other, so uninstall one before installing the other.</p>
+  </div>
+
+  <div class="card">
+    <h2>Make it sound human</h2>
+    <p>Night Reader reads ebooks aloud with your phone's voices. For the most natural sound, install a free voice app, then pick a voice in Night Reader → ⋮ → <b>Voices</b>:</p>
+    <ul>
+      <li><a href="https://play.google.com/store/search?q=VoxSherpa%20TTS&c=apps">VoxSherpa TTS</a> — Kokoro neural voices, offline, best quality (needs a fairly fast phone)</li>
+      <li><a href="https://play.google.com/store/apps/details?id=com.google.android.tts">Speech Services by Google</a> — fast on any phone</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2>What it does</h2>
+    <ul class="features">
+      <li>Reads EPUB, PDF, MOBI, AZW3, FB2, DOCX, TXT and more aloud</li>
+      <li>Audiobooks split into many MP3s play in order as one book</li>
+      <li>Sleep timer with fade-out, shake to extend, auto-rewind</li>
+      <li>Highlights each sentence as it's read</li>
+      <li>Plays on Chromecast and Nest speakers</li>
+      <li>Books from Dropbox, picking up where you left off on any phone</li>
+      <li>Wear OS watch remote, or listen on the watch</li>
+      <li>Light, sepia, dark and black themes, bookmarks, highlights</li>
+    </ul>
+    <div class="shots" style="margin-top:14px">
+      <img src="shot-reading.png" alt="Reading aloud with the sentence highlighted">
+      <img src="shot-player.png" alt="Audiobook player">
+      <img src="shot-library.png" alt="Library">
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Wear OS watch</h2>
+    <p>Anything playing on your phone shows on your watch automatically. For the full watch app, open the <b>Play Store on your watch</b> and look under <b>Apps on your phone</b> (Google Play testers). Advanced: <a id="dl-watch" href="NightReader-watch.apk" download>watch app file</a> for installing with ADB.</p>
+  </div>
+
+  <footer>Free, no ads, no accounts. Made for friends. · <a href="https://github.com/SKIrf26/NIGHT-READER/blob/main/PRIVACY.md">Privacy</a></footer>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+  try { new QRCode(document.getElementById("qr"), { text: location.href.split("#")[0], width: 160, height: 160 }); } catch (e) {}
+  fetch("version.json", { cache: "no-store" }).then(r => r.json()).then(v => {
+    document.getElementById("ver").textContent = "Version " + v.version + " · " + v.sizeMb + " MB · updated " + v.date;
+  }).catch(() => {});
+</script>
+</body>
+</html>
