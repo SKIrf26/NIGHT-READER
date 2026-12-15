@@ -102,7 +102,7 @@ fun DropboxScreen(nav: NavController) {
                     val folder = here.path.ifBlank { "/" }
                     app.nightowl.core.data.Prefs.update { it.copy(autoImport = true, autoDropbox = true, autoDropboxPath = folder) }
                     UiEvents.snackbar.tryEmit("Auto-import will watch ${if (folder == "/") "your whole Dropbox" else folder}. Checking now…")
-                    scope.launch { app.nightowl.importer.AutoImport.checkNow(manual = true) }
+                    UiEvents.background.launch { app.nightowl.importer.AutoImport.checkNow(manual = true) }
                 }) { Text("Auto-import this folder") }
             },
         )
@@ -226,7 +226,7 @@ fun DropboxScreen(nav: NavController) {
             confirmButton = {
                 TextButton(onClick = {
                     pasteDialog = false
-                    scope.launch {
+                    UiEvents.background.launch {
                         runCatching { DropboxClient.finishLogin(code) }
                             .onSuccess { UiEvents.snackbar.tryEmit("Dropbox connected") }
                             .onFailure { UiEvents.snackbar.tryEmit(it.message ?: "Dropbox sign-in failed") }
@@ -264,7 +264,7 @@ fun DropboxSettingsSection() {
                     style = MaterialTheme.typography.bodySmall)
                 androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = {
-                        scope.launch {
+                        UiEvents.background.launch {
                             runCatching { DropboxSync.sync() }
                                 .onSuccess { n -> UiEvents.snackbar.tryEmit(if (n > 0) "Updated $n book${if (n == 1) "" else "s"} from your other devices" else "Everything is in sync") }
                                 .onFailure { UiEvents.snackbar.tryEmit(it.message ?: "Sync failed") }

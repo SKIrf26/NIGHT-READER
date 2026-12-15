@@ -210,13 +210,15 @@ object DropboxSync {
             val r = runCatching {
                 if (stream) streamAudio(title, "dropbox:${f.id}", audio, inDir, ordered = true)
                 else importAudioFolder(f, audio + inDir.filter { ext(it) in Formats.image }, ordered = true)
-            }.getOrElse { ImportResult(emptyList(), listOf("$title: ${it.message ?: "failed"}")) }
+            }.getOrElse { if (it is kotlinx.coroutines.CancellationException) throw it
+                ImportResult(emptyList(), listOf("$title: ${it.message ?: "failed"}")) }
             added += r.added; errors += r.errors
         }
         for (e in singles) {
             n++
             _status.value = "Adding $n of $total: ${e.name}"
-            val r = runCatching { importFile(e) }.getOrElse { ImportResult(emptyList(), listOf("${e.name}: ${it.message ?: "failed"}")) }
+            val r = runCatching { importFile(e) }.getOrElse { if (it is kotlinx.coroutines.CancellationException) throw it
+                ImportResult(emptyList(), listOf("${e.name}: ${it.message ?: "failed"}")) }
             added += r.added; errors += r.errors.map { if (it.startsWith(e.name)) it else "${e.name}: $it" }
         }
         _status.value = null

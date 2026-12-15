@@ -67,10 +67,12 @@ object AutoImport {
             val seen = seen()
             val s = Prefs.current
             for (folder in s.autoFolders) runCatching { scanLocal(Uri.parse(folder), seen, added, errors) }
-                .onFailure { errors.add("A watched folder can't be read. Choose it again in Settings.") }
+                .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it
+                    errors.add("A watched folder can't be read. Choose it again in Settings.") }
             if (s.autoDropbox && DropboxClient.configured && DropboxClient.connected) runCatching {
                 scanDropbox(s.autoDropboxPath, s.autoDropboxStream, seen, added, errors)
-            }.onFailure { errors.add("Dropbox inbox: ${it.message ?: "couldn't be checked"}") }
+            }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it
+                errors.add("Dropbox inbox: ${it.message ?: "couldn't be checked"}") }
             saveSeen(seen)
         } finally {
             UiEvents.importing.value = false
