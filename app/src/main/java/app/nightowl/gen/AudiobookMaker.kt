@@ -99,23 +99,30 @@ object AudiobookMaker {
         stamp.writeText("$engine|$voice")
 
         val pending = ConcurrentHashMap<String, CompletableDeferred<Boolean>>()
-        val ready = CompletableDeferred<Boolean>()
-        val listener = TextToSpeech.OnInitListener { ready.complete(it == TextToSpeech.SUCCESS) }
-        val tts = withContext(Dispatchers.Main) {
-            if (engine.isBlank()) TextToSpeech(context, listener) else TextToSpeech(context, listener, engine)
-        }
-        try {
-            if (withTimeoutOrNull(20_000) { ready.await() } != true) throw IOException("The voice engine couldn't start")
-            if (voice.isNotBlank()) runCatching { tts.voices?.firstOrNull { it.name == voice }?.let { tts.setVoice(it) } }
-            tts.setSpeechRate(1.0f) // pace is set when listening, with the speed control
-            tts.setPitch(s.pitch)
-            tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+        suspend fun openEngine(): TextToSpeech {
+            val ready = CompletableDeferred<Boolean>()
+            val listener = TextToSpeech.OnInitListener { ready.complete(it == TextToSpeech.SUCCESS) }
+            val t = withContext(Dispatchers.Main) {
+                if (engine.isBlank()) TextToSpeech(context, listener) else TextToSpeech(context, listener, engine)
+            }
+            if (withTimeoutOrNull(30_000) { ready.await() } != true) {
+                runCatching { t.shutdown() }; throw IOException("The voice app didn't start. Open it once, or pick another voice.")
+            }
+            if (voice.isNotBlank()) runCatching { t.voices?.firstOrNull { it.name == voice }?.let { t.setVoice(it) } }
+            t.setSpeechRate(1.0f) // pace is set when listening, with the speed control
+            t.setPitch(s.pitch)
+            t.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                 override fun onStart(id: String?) {}
                 override fun onDone(id: String?) { id?.let { pending.remove(it)?.complete(true) } }
                 @Deprecated("Deprecated in Java")
                 override fun onError(id: String?) { id?.let { pending.remove(it)?.complete(false) } }
                 override fun onError(id: String?, code: Int) { id?.let { pending.remove(it)?.complete(false) } }
             })
+            return t
+        }
+        var tts = openEngine()
+        var restarts = 0
+        try {
             val locale = runCatching { tts.voice?.locale }.getOrNull() ?: Locale.getDefault()
             val total = content.chapters.sumOf { ch -> ch.paragraphs.sumOf { it.length + 1L } }.coerceAtLeast(1)
             var doneChars = 0L
@@ -138,11 +145,21 @@ object AudiobookMaker {
                         val text = TextPrep.prepare(ch.paragraphs[seg.paragraph].substring(seg.start, seg.end), s).trim()
                         if (text.any { it.isLetterOrDigit() }) {
                             val id = "g$ci-$si"
-                            val done = CompletableDeferred<Boolean>()
-                            pending[id] = done
-                            tmp.delete()
-                            val res = tts.synthesizeToFile(text, Bundle(), tmp, id)
-                            val ok = res == TextToSpeech.SUCCESS && withTimeoutOrNull(120_000) { done.await() } == true
+                            // ask the voice for this sentence; if the voice app crashed or hung, restart it and try again
+                            var ok = false
+                            for (attempt in 0..1) {
+                                val done = CompletableDeferred<Boolean>()
+                                pending[id] = done
+                                tmp.delete()
+                                val res = runCatching { tts.synthesizeToFile(text, Bundle(), tmp, id) }.getOrDefault(TextToSpeech.ERROR)
+                                ok = res == TextToSpeech.SUCCESS && withTimeoutOrNull(90_000) { done.await() } == true
+                                if (ok || attempt == 1) break
+                                pending.remove(id)
+                                if (++restarts > 25) throw IOException("The voice keeps failing. Try a different voice.")
+                                runCatching { tts.stop(); tts.shutdown() }
+                                kotlinx.coroutines.delay(2_000)
+                                tts = openEngine()
+                            }
                             if (ok && tmp.length() > 44) {
                                 val pcm = Wav.read(tmp)
                                 val w = writer ?: AacWriter(part, pcm.rate).also { writer = it }

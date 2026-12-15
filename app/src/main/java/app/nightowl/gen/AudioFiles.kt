@@ -35,7 +35,8 @@ object Wav {
             if (len < 0) break
         }
         if (dataAt < 0) throw IOException("WAV has no audio")
-        if (fmt != 1 && fmt != -2) throw IOException("Unsupported WAV encoding")
+        val isFloat = fmt == 3 || (fmt == -2 && bits == 32)
+        if (fmt != 1 && fmt != -2 && fmt != 3) throw IOException("This voice makes audio Night Reader can't record (WAV type $fmt)")
         val bytesPer = (bits / 8).coerceAtLeast(1) * ch.coerceAtLeast(1)
         val frames = dataLen / bytesPer
         val out = ShortArray(frames)
@@ -43,8 +44,11 @@ object Wav {
             var sum = 0
             for (c in 0 until ch) {
                 val o = dataAt + i * bytesPer + c * (bits / 8)
-                sum += when (bits) {
-                    8 -> ((b.get(o).toInt() and 0xFF) - 128) shl 8
+                sum += when {
+                    isFloat -> (b.getFloat(o).coerceIn(-1f, 1f) * 32767).toInt()
+                    bits == 8 -> ((b.get(o).toInt() and 0xFF) - 128) shl 8
+                    bits == 24 -> (b.get(o + 1).toInt() and 0xFF) or (b.get(o + 2).toInt() shl 8)
+                    bits == 32 -> b.getInt(o) shr 16
                     else -> b.getShort(o).toInt()
                 }
             }
